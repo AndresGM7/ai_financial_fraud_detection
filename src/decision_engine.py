@@ -129,8 +129,10 @@ class DecisionEngine:
         )
 
         self._boosts = self.policy.get("boosts", {})
-        self._llm_boosts = self.policy.get(
-            "llm_risk_boost", {"high": 0.50, "medium": 0.15, "low": 0.00}
+        escalation = self.policy.get("llm_escalation") or {}
+        self.llm_escalation_risk = str(escalation.get("risk", "high"))
+        self.llm_escalation_min_confidence = float(
+            escalation.get("min_confidence", 0.70)
         )
 
         log.info(
@@ -220,14 +222,6 @@ class DecisionEngine:
                 final_score += boost_val
                 applied_boosts.append(f"{boost_name}+{boost_val:.2f}")
 
-        # LLM risk-level boost (on top of weighted score)
-        if llm_assessment:
-            risk_key = llm_assessment.risk.value
-            llm_boost = self._llm_boosts.get(risk_key, 0.0)
-            if llm_boost > 0:
-                final_score += llm_boost
-                applied_boosts.append(f"llm_risk_{risk_key}+{llm_boost:.2f}")
-
         final_score = float(min(final_score, 1.0))
 
         # ── Step 3: Threshold decision ────────────────────────────────────────
@@ -237,6 +231,19 @@ class DecisionEngine:
             decision = "monitor"
         else:
             decision = "ignore"
+
+        # LLM escalation gate: a confident "high" raises monitor to alert and adds no
+        # points, only when the evidence without the LLM already reaches monitor.
+        evidence_without_llm = final_score - signal_breakdown["llm"]
+        if (
+            decision == "monitor"
+            and llm_assessment
+            and evidence_without_llm >= self.monitor_threshold
+            and llm_assessment.risk.value == self.llm_escalation_risk
+            and llm_assessment.confidence >= self.llm_escalation_min_confidence
+        ):
+            decision = "alert"
+            applied_boosts.append("llm_escalation")
 
         # ── Step 4: Cooldown suppression ──────────────────────────────────────
         suppressed = False

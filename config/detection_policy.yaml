@@ -20,8 +20,10 @@ boosts:
   rapid_succession: 0.20      # >5 tx in 1 hour to different payees
   geographic_velocity: 0.25   # impossible physical travel between tx
 
-llm_risk_boost:
-  high: 0.50
-  medium: 0.15
-  low: 0.00
+# The LLM already counts once, through its 0.40 weight. Its risk level adds no
+# points: a confident "high" can only raise "monitor" to "alert", and only when
+# the evidence without the LLM already reaches the monitor threshold.
+llm_escalation:
+  risk: high
+  min_confidence: 0.70
 

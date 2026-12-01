@@ -160,3 +160,102 @@ class TestDecisionEngine:
         )
         total = sum(result.signal_breakdown.values())
         assert abs(total - result.raw_score) < 0.02  # small float rounding ok
+
+
+def _llm(risk: RiskLevel, confidence: float) -> LLMAssessment:
+    return LLMAssessment(
+        risk=risk,
+        confidence=confidence,
+        primary_pattern=None,
+        reason="Test assessment.",
+        action=ActionLevel.MONITOR,
+        escalate_to_human=False,
+    )
+
+
+class TestLLMEscalation:
+    """The LLM counts once (its weight); its risk level only gates monitor -> alert."""
+
+    def test_decide_llm_high_adds_no_points_final_equals_raw(self, engine, normal_tx):
+        result = engine.decide(
+            tx=normal_tx,
+            statistical_score=0.5,
+            unsupervised_score=0.5,
+            supervised_score=0.5,
+            llm_assessment=_llm(RiskLevel.HIGH, 0.9),
+        )
+        assert result.final_score == pytest.approx(result.raw_score)
+        assert result.raw_score == pytest.approx(0.3 + 0.4 * 0.9 * 0.9)
+
+    def test_decide_llm_high_at_min_confidence_with_evidence_alert(
+        self, engine, normal_tx
+    ):
+        result = engine.decide(
+            tx=normal_tx,
+            statistical_score=0.7,
+            unsupervised_score=0.7,
+            supervised_score=0.7,
+            llm_assessment=_llm(RiskLevel.HIGH, 0.70),
+        )
+        assert result.final_score == pytest.approx(0.42 + 0.4 * 0.9 * 0.70)
+        assert engine.monitor_threshold <= result.final_score < engine.alert_threshold
+        assert result.decision == "alert"
+        assert "llm_escalation" in result.applied_boosts
+
+    def test_decide_llm_high_below_min_confidence_stays_monitor(
+        self, engine, normal_tx
+    ):
+        result = engine.decide(
+            tx=normal_tx,
+            statistical_score=0.7,
+            unsupervised_score=0.7,
+            supervised_score=0.7,
+            llm_assessment=_llm(RiskLevel.HIGH, 0.69),
+        )
+        assert result.decision == "monitor"
+        assert "llm_escalation" not in result.applied_boosts
+
+    def test_decide_llm_high_without_other_evidence_stays_monitor(
+        self, engine, normal_tx
+    ):
+        # Without the supervised score the LLM weight grows to 0.40 / 0.85; on its
+        # own it reaches the monitor band, but it must not turn that into an alert.
+        result = engine.decide(
+            tx=normal_tx,
+            statistical_score=0.0,
+            unsupervised_score=0.0,
+            supervised_score=None,
+            llm_assessment=_llm(RiskLevel.HIGH, 0.95),
+        )
+        assert result.final_score >= engine.monitor_threshold
+        assert result.decision == "monitor"
+
+    def test_decide_llm_high_below_monitor_stays_ignore(self, engine, normal_tx):
+        result = engine.decide(
+            tx=normal_tx,
+            statistical_score=0.1,
+            unsupervised_score=0.1,
+            supervised_score=0.1,
+            llm_assessment=_llm(RiskLevel.HIGH, 0.9),
+        )
+        assert result.final_score < engine.monitor_threshold
+        assert result.decision == "ignore"
+
+    def test_decide_llm_medium_adds_no_points_stays_monitor(self, engine, normal_tx):
+        # With the old +0.15 medium boost this case reached 0.75 and alerted.
+        result = engine.decide(
+            tx=normal_tx,
+            statistical_score=0.7,
+            unsupervised_score=0.7,
+            supervised_score=0.7,
+            llm_assessment=_llm(RiskLevel.MEDIUM, 0.9),
+        )
+        assert result.final_score == pytest.approx(0.42 + 0.4 * 0.5 * 0.9)
+        assert result.decision == "monitor"
+
+    def test_init_null_escalation_policy_uses_defaults(self, tmp_path):
+        policy = tmp_path / "policy.yaml"
+        policy.write_text("llm_escalation: null\n")
+        engine = DecisionEngine(policy_path=policy)
+        assert engine.llm_escalation_risk == "high"
+        assert engine.llm_escalation_min_confidence == pytest.approx(0.70)

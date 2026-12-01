@@ -10,7 +10,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from src.features import (
     ALL_FEATURES,
@@ -23,43 +24,46 @@ from src.features import (
     get_labels,
 )
 
-
 # ── Shared fixtures ───────────────────────────────────────────────────────────
+
 
 @pytest.fixture
 def minimal_enriched_df() -> pd.DataFrame:
     """Minimal enriched DataFrame with all columns expected by build_features()."""
     n = 5
-    return pd.DataFrame({
-        "tx_id":              [f"TX{i:05d}" for i in range(n)],
-        "user_id":            ["U00001"] * n,
-        "timestamp":          pd.date_range("2024-01-01", periods=n, freq="h", tz="UTC"),
-        "amount":             [100.0, 50.0, 200.0, 9500.0, 75.0],
-        "amount_mean_7tx":    [90.0,  90.0, 90.0,  90.0,   90.0],
-        "amount_std_7tx":     [20.0,  20.0, 20.0,  20.0,   20.0],
-        "amount_ewma":        [95.0,  95.0, 95.0,  95.0,   95.0],
-        "amount_ewma_std":    [15.0,  15.0, 15.0,  15.0,   15.0],
-        "tx_count_1h":        [1.0,   1.0,  1.0,   8.0,    1.0],
-        "tx_count_24h":       [3.0,   3.0,  3.0,   12.0,   3.0],
-        "tx_count_7d":        [20.0,  20.0, 20.0,  20.0,   20.0],
-        "amount_sum_24h":     [300.0, 300.0, 300.0, 1000.0, 300.0],
-        "hour_sin":           [0.0] * n,
-        "hour_cos":           [1.0] * n,
-        "dow_sin":            [0.0] * n,
-        "dow_cos":            [1.0] * n,
-        "geo_speed_kmh":      [0.0, 0.0, 0.0, 1200.0, 0.0],
-        "is_night":           [0, 0, 0, 1, 0],
-        "is_weekend":         [0, 0, 0, 0, 1],
-        "is_holiday":         [0, 0, 0, 0, 0],
-        "is_new_counterparty":[0, 0, 0, 1, 0],
-        "geo_impossible":     [0, 0, 0, 1, 0],
-        "mcc_high_risk":      [0, 0, 0, 1, 0],
-        "tx_type":            ["POS", "POS", "ACH", "WIRE", "ONLINE"],
-        "is_fraud":           [0, 0, 0, 1, 0],
-    })
+    return pd.DataFrame(
+        {
+            "tx_id": [f"TX{i:05d}" for i in range(n)],
+            "user_id": ["U00001"] * n,
+            "timestamp": pd.date_range("2024-01-01", periods=n, freq="h", tz="UTC"),
+            "amount": [100.0, 50.0, 200.0, 9500.0, 75.0],
+            "amount_mean_7tx": [90.0, 90.0, 90.0, 90.0, 90.0],
+            "amount_std_7tx": [20.0, 20.0, 20.0, 20.0, 20.0],
+            "amount_ewma": [95.0, 95.0, 95.0, 95.0, 95.0],
+            "amount_ewma_std": [15.0, 15.0, 15.0, 15.0, 15.0],
+            "tx_count_1h": [1.0, 1.0, 1.0, 8.0, 1.0],
+            "tx_count_24h": [3.0, 3.0, 3.0, 12.0, 3.0],
+            "tx_count_7d": [20.0, 20.0, 20.0, 20.0, 20.0],
+            "amount_sum_24h": [300.0, 300.0, 300.0, 1000.0, 300.0],
+            "hour_sin": [0.0] * n,
+            "hour_cos": [1.0] * n,
+            "dow_sin": [0.0] * n,
+            "dow_cos": [1.0] * n,
+            "geo_speed_kmh": [0.0, 0.0, 0.0, 1200.0, 0.0],
+            "is_night": [0, 0, 0, 1, 0],
+            "is_weekend": [0, 0, 0, 0, 1],
+            "is_holiday": [0, 0, 0, 0, 0],
+            "is_new_counterparty": [0, 0, 0, 1, 0],
+            "geo_impossible": [0, 0, 0, 1, 0],
+            "mcc_high_risk": [0, 0, 0, 1, 0],
+            "tx_type": ["POS", "POS", "ACH", "WIRE", "ONLINE"],
+            "is_fraud": [0, 0, 0, 1, 0],
+        }
+    )
 
 
 # ── Feature registry tests ────────────────────────────────────────────────────
+
 
 class TestFeatureRegistry:
     def test_all_features_non_empty(self):
@@ -70,8 +74,10 @@ class TestFeatureRegistry:
 
     def test_all_features_is_union(self):
         expected = (
-            NUMERICAL_FEATURES + BINARY_FEATURES +
-            INTERACTION_FEATURES + TX_TYPE_DUMMIES
+            NUMERICAL_FEATURES
+            + BINARY_FEATURES
+            + INTERACTION_FEATURES
+            + TX_TYPE_DUMMIES
         )
         assert ALL_FEATURES == expected
 
@@ -81,6 +87,7 @@ class TestFeatureRegistry:
 
 
 # ── build_features() tests ────────────────────────────────────────────────────
+
 
 class TestBuildFeatures:
     def test_returns_dataframe(self, minimal_enriched_df):
@@ -155,32 +162,41 @@ class TestBuildFeatures:
 
     def test_z_amount_formula_correctness(self):
         """Single-row sanity check: Z = (amount - mean) / std."""
-        df = pd.DataFrame({
-            "tx_id": ["TX00001"],
-            "user_id": ["U00001"],
-            "timestamp": pd.to_datetime(["2024-01-01T10:00:00+00:00"]),
-            "amount": [200.0],
-            "amount_mean_7tx": [100.0],
-            "amount_std_7tx": [50.0],
-            "amount_ewma": [100.0],
-            "amount_ewma_std": [50.0],
-            "tx_count_1h": [1.0],
-            "tx_count_24h": [3.0],
-            "tx_count_7d": [10.0],
-            "amount_sum_24h": [200.0],
-            "hour_sin": [0.0], "hour_cos": [1.0],
-            "dow_sin": [0.0], "dow_cos": [1.0],
-            "geo_speed_kmh": [0.0],
-            "is_night": [0], "is_weekend": [0], "is_holiday": [0],
-            "is_new_counterparty": [0], "geo_impossible": [0], "mcc_high_risk": [0],
-            "tx_type": ["POS"],
-        })
+        df = pd.DataFrame(
+            {
+                "tx_id": ["TX00001"],
+                "user_id": ["U00001"],
+                "timestamp": pd.to_datetime(["2024-01-01T10:00:00+00:00"]),
+                "amount": [200.0],
+                "amount_mean_7tx": [100.0],
+                "amount_std_7tx": [50.0],
+                "amount_ewma": [100.0],
+                "amount_ewma_std": [50.0],
+                "tx_count_1h": [1.0],
+                "tx_count_24h": [3.0],
+                "tx_count_7d": [10.0],
+                "amount_sum_24h": [200.0],
+                "hour_sin": [0.0],
+                "hour_cos": [1.0],
+                "dow_sin": [0.0],
+                "dow_cos": [1.0],
+                "geo_speed_kmh": [0.0],
+                "is_night": [0],
+                "is_weekend": [0],
+                "is_holiday": [0],
+                "is_new_counterparty": [0],
+                "geo_impossible": [0],
+                "mcc_high_risk": [0],
+                "tx_type": ["POS"],
+            }
+        )
         out = build_features(df)
         # z = (200 - 100) / (50 + 1e-6) ≈ 2.0
         assert out["z_amount"].iloc[0] == pytest.approx(2.0, abs=0.001)
 
 
 # ── get_feature_matrix() tests ────────────────────────────────────────────────
+
 
 class TestGetFeatureMatrix:
     def test_returns_ndarray(self, minimal_enriched_df):
@@ -202,6 +218,7 @@ class TestGetFeatureMatrix:
     def test_scale_true_returns_scaler(self, minimal_enriched_df):
         df_feat = build_features(minimal_enriched_df)
         from sklearn.preprocessing import StandardScaler
+
         _, scaler = get_feature_matrix(df_feat, scale=True)
         assert isinstance(scaler, StandardScaler)
 
@@ -215,6 +232,7 @@ class TestGetFeatureMatrix:
     def test_precomputed_scaler_reused(self, minimal_enriched_df):
         """Passing a fitted scaler should not refit."""
         from sklearn.preprocessing import StandardScaler
+
         df_feat = build_features(minimal_enriched_df)
         X1, scaler = get_feature_matrix(df_feat, scale=True)
         X2, _ = get_feature_matrix(df_feat, scale=True, scaler=scaler)
@@ -232,6 +250,7 @@ class TestGetFeatureMatrix:
 
 
 # ── get_labels() tests ────────────────────────────────────────────────────────
+
 
 class TestGetLabels:
     def test_returns_labels_when_present(self, minimal_enriched_df):
@@ -268,10 +287,16 @@ class TestGetLabels:
 
 # ── Property-based tests ──────────────────────────────────────────────────────
 
+
 class TestBuildFeaturesProperties:
     @given(
         amounts=st.lists(
-            st.floats(min_value=0.01, max_value=100_000.0, allow_nan=False, allow_infinity=False),
+            st.floats(
+                min_value=0.01,
+                max_value=100_000.0,
+                allow_nan=False,
+                allow_infinity=False,
+            ),
             min_size=2,
             max_size=10,
         )
@@ -279,56 +304,75 @@ class TestBuildFeaturesProperties:
     @settings(max_examples=30)
     def test_z_amount_always_clipped(self, amounts):
         n = len(amounts)
-        df = pd.DataFrame({
-            "tx_id": [f"TX{i}" for i in range(n)],
-            "user_id": ["U00001"] * n,
-            "timestamp": pd.date_range("2024-01-01", periods=n, freq="h", tz="UTC"),
-            "amount": amounts,
-            "amount_mean_7tx": [100.0] * n,
-            "amount_std_7tx": [20.0] * n,
-            "amount_ewma": [100.0] * n,
-            "amount_ewma_std": [20.0] * n,
-            "tx_count_1h": [1.0] * n,
-            "tx_count_24h": [3.0] * n,
-            "tx_count_7d": [10.0] * n,
-            "amount_sum_24h": [300.0] * n,
-            "hour_sin": [0.0] * n, "hour_cos": [1.0] * n,
-            "dow_sin": [0.0] * n, "dow_cos": [1.0] * n,
-            "geo_speed_kmh": [0.0] * n,
-            "is_night": [0] * n, "is_weekend": [0] * n, "is_holiday": [0] * n,
-            "is_new_counterparty": [0] * n, "geo_impossible": [0] * n,
-            "mcc_high_risk": [0] * n,
-            "tx_type": ["POS"] * n,
-        })
+        df = pd.DataFrame(
+            {
+                "tx_id": [f"TX{i}" for i in range(n)],
+                "user_id": ["U00001"] * n,
+                "timestamp": pd.date_range("2024-01-01", periods=n, freq="h", tz="UTC"),
+                "amount": amounts,
+                "amount_mean_7tx": [100.0] * n,
+                "amount_std_7tx": [20.0] * n,
+                "amount_ewma": [100.0] * n,
+                "amount_ewma_std": [20.0] * n,
+                "tx_count_1h": [1.0] * n,
+                "tx_count_24h": [3.0] * n,
+                "tx_count_7d": [10.0] * n,
+                "amount_sum_24h": [300.0] * n,
+                "hour_sin": [0.0] * n,
+                "hour_cos": [1.0] * n,
+                "dow_sin": [0.0] * n,
+                "dow_cos": [1.0] * n,
+                "geo_speed_kmh": [0.0] * n,
+                "is_night": [0] * n,
+                "is_weekend": [0] * n,
+                "is_holiday": [0] * n,
+                "is_new_counterparty": [0] * n,
+                "geo_impossible": [0] * n,
+                "mcc_high_risk": [0] * n,
+                "tx_type": ["POS"] * n,
+            }
+        )
         out = build_features(df)
         assert (out["z_amount"] >= -10).all()
         assert (out["z_amount"] <= 10).all()
 
-    @given(
-        tx_type=st.sampled_from(["ACH", "WIRE", "ZELLE", "POS", "ATM", "ONLINE"])
-    )
+    @given(tx_type=st.sampled_from(["ACH", "WIRE", "ZELLE", "POS", "ATM", "ONLINE"]))
     @settings(max_examples=20)
     def test_tx_type_dummy_is_one_hot(self, tx_type):
         """Exactly one tx_type column should be 1 for a given tx_type."""
-        df = pd.DataFrame({
-            "tx_id": ["TX00001"],
-            "user_id": ["U00001"],
-            "timestamp": pd.to_datetime(["2024-01-01T10:00:00+00:00"]),
-            "amount": [100.0],
-            "amount_mean_7tx": [90.0], "amount_std_7tx": [10.0],
-            "amount_ewma": [90.0], "amount_ewma_std": [10.0],
-            "tx_count_1h": [1.0], "tx_count_24h": [3.0], "tx_count_7d": [10.0],
-            "amount_sum_24h": [100.0],
-            "hour_sin": [0.0], "hour_cos": [1.0],
-            "dow_sin": [0.0], "dow_cos": [1.0],
-            "geo_speed_kmh": [0.0],
-            "is_night": [0], "is_weekend": [0], "is_holiday": [0],
-            "is_new_counterparty": [0], "geo_impossible": [0], "mcc_high_risk": [0],
-            "tx_type": [tx_type],
-        })
+        df = pd.DataFrame(
+            {
+                "tx_id": ["TX00001"],
+                "user_id": ["U00001"],
+                "timestamp": pd.to_datetime(["2024-01-01T10:00:00+00:00"]),
+                "amount": [100.0],
+                "amount_mean_7tx": [90.0],
+                "amount_std_7tx": [10.0],
+                "amount_ewma": [90.0],
+                "amount_ewma_std": [10.0],
+                "tx_count_1h": [1.0],
+                "tx_count_24h": [3.0],
+                "tx_count_7d": [10.0],
+                "amount_sum_24h": [100.0],
+                "hour_sin": [0.0],
+                "hour_cos": [1.0],
+                "dow_sin": [0.0],
+                "dow_cos": [1.0],
+                "geo_speed_kmh": [0.0],
+                "is_night": [0],
+                "is_weekend": [0],
+                "is_holiday": [0],
+                "is_new_counterparty": [0],
+                "geo_impossible": [0],
+                "mcc_high_risk": [0],
+                "tx_type": [tx_type],
+            }
+        )
         out = build_features(df)
         from src.features import TX_TYPE_DUMMIES
-        dummy_sum = sum(int(out.iloc[0][col]) for col in TX_TYPE_DUMMIES if col in out.columns)
+
+        dummy_sum = sum(
+            int(out.iloc[0][col]) for col in TX_TYPE_DUMMIES if col in out.columns
+        )
         # Should be exactly 1 (the matching dummy) or possibly 0 if type not in list
         assert dummy_sum in (0, 1)
-

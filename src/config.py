@@ -37,14 +37,14 @@ class Settings(BaseSettings):
     aws_access_key_id: str = Field(default="")
     aws_secret_access_key: str = Field(default="")
     aws_default_region: str = Field(default="us-east-1")
-    aws_bedrock_model_id: str = Field(
-        default="anthropic.claude-3-sonnet-20240229-v1:0"
-    )
+    aws_bedrock_model_id: str = Field(default="anthropic.claude-3-sonnet-20240229-v1:0")
     dynamodb_table_name: str = Field(default="fraud_alerts")
     sns_alert_topic_arn: str = Field(default="")
 
     # ── Feature Store ─────────────────────────────────────────────────────────
-    feature_store_path: Path = Field(default=Path("data/processed/feature_store.parquet"))
+    feature_store_path: Path = Field(
+        default=Path("data/processed/feature_store.parquet")
+    )
     knowledge_base_path: Path = Field(default=Path("data/knowledge_base"))
 
     # ── Detection Thresholds ──────────────────────────────────────────────────
@@ -86,7 +86,9 @@ class Settings(BaseSettings):
     synthetic_fraud_rate: float = Field(default=0.02)
     random_seed: int = Field(default=42)
 
-    @field_validator("weight_statistical", "weight_unsupervised", "weight_supervised", "weight_llm")
+    @field_validator(
+        "weight_statistical", "weight_unsupervised", "weight_supervised", "weight_llm"
+    )
     @classmethod
     def weights_positive(cls, v: float) -> float:
         if v < 0 or v > 1:
@@ -96,4 +98,3 @@ class Settings(BaseSettings):
 
 # Singleton — import this everywhere
 settings = Settings()
-

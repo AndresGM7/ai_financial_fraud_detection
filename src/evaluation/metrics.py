@@ -57,6 +57,7 @@ log = get_logger(__name__)
 
 # ── Core evaluation function ──────────────────────────────────────────────────
 
+
 def evaluate(
     y_true: np.ndarray,
     y_pred: np.ndarray,
@@ -127,12 +128,15 @@ def evaluate(
             metrics["pr_auc"] = None
             metrics["roc_auc"] = None
 
-    log.info("evaluation_complete", **{k: v for k, v in metrics.items()
-                                       if k != "confusion_matrix"})
+    log.info(
+        "evaluation_complete",
+        **{k: v for k, v in metrics.items() if k != "confusion_matrix"},
+    )
     return metrics
 
 
 # ── Threshold optimisation ────────────────────────────────────────────────────
+
 
 def optimal_threshold(
     y_true: np.ndarray,
@@ -152,8 +156,10 @@ def optimal_threshold(
 
     # F-beta at each threshold
     f_scores = (
-        (1 + beta**2) * precision_arr * recall_arr /
-        (beta**2 * precision_arr + recall_arr + 1e-8)
+        (1 + beta**2)
+        * precision_arr
+        * recall_arr
+        / (beta**2 * precision_arr + recall_arr + 1e-8)
     )
 
     best_idx = np.argmax(f_scores)
@@ -171,6 +177,7 @@ def optimal_threshold(
 
 # ── PR curve data (for plotting) ──────────────────────────────────────────────
 
+
 def pr_curve_data(
     y_true: np.ndarray,
     y_score: np.ndarray,
@@ -178,10 +185,11 @@ def pr_curve_data(
 ) -> pd.DataFrame:
     """Return a DataFrame of (threshold, precision, recall) for plotting."""
     p, r, t = precision_recall_curve(y_true, y_score)
-    return pd.DataFrame({
-        "threshold": list(t) + [1.0],
-        "precision": p,
-        "recall": r,
-        "model": label,
-    })
-
+    return pd.DataFrame(
+        {
+            "threshold": list(t) + [1.0],
+            "precision": p,
+            "recall": r,
+            "model": label,
+        }
+    )

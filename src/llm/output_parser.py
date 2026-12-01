@@ -53,6 +53,7 @@ class LLMAssessment(BaseModel):
     action          : Recommended action
     escalate_to_human: Whether a human analyst should review
     """
+
     risk: RiskLevel
     confidence: float = Field(ge=0.0, le=1.0)
     primary_pattern: str | None = None
@@ -109,4 +110,3 @@ def parse_llm_output(raw: dict[str, Any]) -> LLMAssessment:
     except Exception as exc:
         log.warning("llm_output_parse_error", error=str(exc), raw=raw)
         return DEFAULT_ASSESSMENT
-

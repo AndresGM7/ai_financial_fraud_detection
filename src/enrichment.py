@@ -42,29 +42,46 @@ log = get_logger(__name__)
 
 # ── US Federal Holidays 2024 (simplified) ─────────────────────────────────────
 _HOLIDAYS_2024: set[date] = {
-    date(2024, 1, 1),   # New Year
-    date(2024, 7, 4),   # Independence Day
-    date(2024, 11, 28), # Thanksgiving
-    date(2024, 12, 25), # Christmas
+    date(2024, 1, 1),  # New Year
+    date(2024, 7, 4),  # Independence Day
+    date(2024, 11, 28),  # Thanksgiving
+    date(2024, 12, 25),  # Christmas
     date(2024, 1, 15),  # MLK Day
     date(2024, 2, 19),  # Presidents Day
     date(2024, 5, 27),  # Memorial Day
-    date(2024, 9, 2),   # Labor Day
+    date(2024, 9, 2),  # Labor Day
 }
 
 # ── MCC risk tiers ────────────────────────────────────────────────────────────
-_HIGH_RISK_MCCS: set[int] = {6099, 6012, 6011, 7995, 5912}  # money transfer, ATM, gambling
+_HIGH_RISK_MCCS: set[int] = {
+    6099,
+    6012,
+    6011,
+    7995,
+    5912,
+}  # money transfer, ATM, gambling
 
 # ── Merchant normaliser ───────────────────────────────────────────────────────
 _MERCHANT_ALIASES: dict[str, str] = {
-    "amzn": "amazon", "amazon.com": "amazon", "amazon": "amazon",
-    "wmt": "walmart", "wal-mart": "walmart", "walmart": "walmart",
-    "mcd": "mcdonalds", "mcdonald's": "mcdonalds", "mcdonalds": "mcdonalds",
-    "starbucks coffee": "starbucks", "starbucks": "starbucks",
-    "uber*": "uber", "uber": "uber",
-    "lyft *": "lyft", "lyft": "lyft",
-    "netflix.com": "netflix", "netflix": "netflix",
-    "wgu": "western_union", "western union": "western_union",
+    "amzn": "amazon",
+    "amazon.com": "amazon",
+    "amazon": "amazon",
+    "wmt": "walmart",
+    "wal-mart": "walmart",
+    "walmart": "walmart",
+    "mcd": "mcdonalds",
+    "mcdonald's": "mcdonalds",
+    "mcdonalds": "mcdonalds",
+    "starbucks coffee": "starbucks",
+    "starbucks": "starbucks",
+    "uber*": "uber",
+    "uber": "uber",
+    "lyft *": "lyft",
+    "lyft": "lyft",
+    "netflix.com": "netflix",
+    "netflix": "netflix",
+    "wgu": "western_union",
+    "western union": "western_union",
     "western_union": "western_union",
 }
 
@@ -93,10 +110,11 @@ def normalise_merchant(name: str) -> str:
 
 # ── Temporal features ─────────────────────────────────────────────────────────
 
+
 def _add_temporal_features(df: pd.DataFrame) -> pd.DataFrame:
     ts = pd.to_datetime(df["timestamp"], utc=True)
     df["hour"] = ts.dt.hour
-    df["day_of_week"] = ts.dt.dayofweek          # 0=Mon … 6=Sun
+    df["day_of_week"] = ts.dt.dayofweek  # 0=Mon … 6=Sun
     df["is_weekend"] = (df["day_of_week"] >= 5).astype(int)
     df["is_night"] = df["hour"].between(0, 5).astype(int)  # 00:00–05:59
     df["is_holiday"] = ts.dt.date.apply(lambda d: int(d in _HOLIDAYS_2024))
@@ -109,6 +127,7 @@ def _add_temporal_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # ── Rolling behavioural stats ──────────────────────────────────────────────────
+
 
 def _add_rolling_stats(df: pd.DataFrame, window: int = 7) -> pd.DataFrame:
     """
@@ -139,6 +158,7 @@ def _add_rolling_stats(df: pd.DataFrame, window: int = 7) -> pd.DataFrame:
 
 
 # ── Velocity features ─────────────────────────────────────────────────────────
+
 
 def _add_velocity_features(df: pd.DataFrame) -> pd.DataFrame:
     """
@@ -179,6 +199,7 @@ def _add_velocity_features(df: pd.DataFrame) -> pd.DataFrame:
 
 # ── Counterparty novelty ──────────────────────────────────────────────────────
 
+
 def _add_counterparty_novelty(df: pd.DataFrame) -> pd.DataFrame:
     """
     Flag transactions where the counterparty has not appeared in the
@@ -202,14 +223,14 @@ def _add_counterparty_novelty(df: pd.DataFrame) -> pd.DataFrame:
                 seen = set(list(seen)[-30:])
         return pd.Series(flags, index=series.index)
 
-    df["is_new_counterparty"] = (
-        df.groupby("user_id")["counterparty"]
-        .transform(is_new_counterparty)
+    df["is_new_counterparty"] = df.groupby("user_id")["counterparty"].transform(
+        is_new_counterparty
     )
     return df
 
 
 # ── Geographic velocity ───────────────────────────────────────────────────────
+
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """
@@ -246,7 +267,7 @@ def _add_geo_velocity(df: pd.DataFrame) -> pd.DataFrame:
 
         speeds = [0.0]
         for i in range(1, len(group)):
-            dist_km = _haversine_km(lats[i-1], lons[i-1], lats[i], lons[i])
+            dist_km = _haversine_km(lats[i - 1], lons[i - 1], lats[i], lons[i])
             h = max(hours.iloc[i], 1 / 60)  # minimum 1 minute
             speeds.append(dist_km / h)
 
@@ -258,12 +279,14 @@ def _add_geo_velocity(df: pd.DataFrame) -> pd.DataFrame:
 
 # ── High-risk MCC flag ────────────────────────────────────────────────────────
 
+
 def _add_mcc_risk(df: pd.DataFrame) -> pd.DataFrame:
     df["mcc_high_risk"] = df["mcc"].apply(lambda x: int(x in _HIGH_RISK_MCCS))
     return df
 
 
 # ── Master enrichment function ────────────────────────────────────────────────
+
 
 @timed
 def enrich_transactions(df: pd.DataFrame) -> pd.DataFrame:
@@ -304,4 +327,3 @@ def enrich_transactions(df: pd.DataFrame) -> pd.DataFrame:
 
     log.info("enrichment_complete", output_columns=len(df.columns))
     return df
-

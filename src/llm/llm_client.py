@@ -38,13 +38,16 @@ log = get_logger(__name__)
 
 # ── Lazy imports (avoid crashing if not installed) ───────────────────────────
 
+
 def _get_openai_client():
     from openai import OpenAI
+
     return OpenAI(api_key=settings.openai_api_key)
 
 
 def _get_bedrock_client():
     import boto3
+
     return boto3.client(
         "bedrock-runtime",
         region_name=settings.aws_default_region,
@@ -66,6 +69,7 @@ _MOCK_RESPONSE = {
 
 
 # ── Core client ──────────────────────────────────────────────────────────────
+
 
 class LLMClient:
     """
@@ -102,9 +106,14 @@ class LLMClient:
         """
         if cost_tracker.is_over_budget():
             log.warning("llm_budget_exceeded", total_cost=cost_tracker.total_cost_usd)
-            return {**_MOCK_RESPONSE, "reason": "Budget limit reached — defaulting to monitor."}
+            return {
+                **_MOCK_RESPONSE,
+                "reason": "Budget limit reached — defaulting to monitor.",
+            }
 
-        temperature = temperature if temperature is not None else settings.llm_temperature
+        temperature = (
+            temperature if temperature is not None else settings.llm_temperature
+        )
         last_exc: Exception | None = None
 
         for attempt in range(max_retries):
@@ -130,7 +139,7 @@ class LLMClient:
 
             except Exception as exc:
                 last_exc = exc
-                wait = (2 ** attempt) * 0.5 + (time.time() % 0.3)  # jitter
+                wait = (2**attempt) * 0.5 + (time.time() % 0.3)  # jitter
                 log.warning(
                     "llm_retry",
                     attempt=attempt + 1,
@@ -161,7 +170,9 @@ class LLMClient:
         else:
             raise ValueError(f"Unknown LLM provider: {self.provider}")
 
-    def _call_openai(self, system: str, user: str, temperature: float) -> tuple[str, int, int]:
+    def _call_openai(
+        self, system: str, user: str, temperature: float
+    ) -> tuple[str, int, int]:
         if self._openai_client is None:
             self._openai_client = _get_openai_client()
 
@@ -179,17 +190,21 @@ class LLMClient:
         usage = response.usage
         return content, usage.prompt_tokens, usage.completion_tokens
 
-    def _call_bedrock(self, system: str, user: str, temperature: float) -> tuple[str, int, int]:
+    def _call_bedrock(
+        self, system: str, user: str, temperature: float
+    ) -> tuple[str, int, int]:
         if self._bedrock_client is None:
             self._bedrock_client = _get_bedrock_client()
 
-        body = json.dumps({
-            "anthropic_version": "bedrock-2023-05-31",
-            "max_tokens": settings.llm_max_tokens_output,
-            "temperature": temperature,
-            "system": system,
-            "messages": [{"role": "user", "content": user}],
-        })
+        body = json.dumps(
+            {
+                "anthropic_version": "bedrock-2023-05-31",
+                "max_tokens": settings.llm_max_tokens_output,
+                "temperature": temperature,
+                "system": system,
+                "messages": [{"role": "user", "content": user}],
+            }
+        )
         response = self._bedrock_client.invoke_model(
             modelId=settings.aws_bedrock_model_id,
             body=body,
@@ -203,6 +218,7 @@ class LLMClient:
 
 
 # ── JSON parsing helper ───────────────────────────────────────────────────────
+
 
 def _parse_json_response(raw: str) -> dict[str, Any]:
     """
@@ -224,4 +240,3 @@ def _parse_json_response(raw: str) -> dict[str, Any]:
 
 # Module-level singleton
 llm_client = LLMClient()
-

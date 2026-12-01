@@ -44,6 +44,7 @@ log = get_logger(__name__)
 
 # ── PSI ───────────────────────────────────────────────────────────────────────
 
+
 def psi(
     baseline: np.ndarray,
     current: np.ndarray,
@@ -104,6 +105,7 @@ def psi_flag(psi_value: float) -> str:
 
 # ── KL Divergence ─────────────────────────────────────────────────────────────
 
+
 def kl_divergence(
     baseline: np.ndarray,
     current: np.ndarray,
@@ -129,12 +131,10 @@ def kl_divergence(
 
 # ── Jensen-Shannon divergence ─────────────────────────────────────────────────
 
+
 def js_divergence(baseline: np.ndarray, current: np.ndarray, **kwargs) -> float:
     """Symmetric, bounded [0, ln2] version of KL-divergence."""
-    return float(stats.entropy(
-        _to_probs(baseline, current, **kwargs),
-        base=None
-    ))
+    return float(stats.entropy(_to_probs(baseline, current, **kwargs), base=None))
 
 
 def _to_probs(
@@ -154,6 +154,7 @@ def _to_probs(
 
 
 # ── Chi-squared for categoricals ──────────────────────────────────────────────
+
 
 def chi2_drift(
     baseline: pd.Series,
@@ -177,6 +178,7 @@ def chi2_drift(
 
 # ── Full drift report ─────────────────────────────────────────────────────────
 
+
 def drift_report(
     baseline_df: pd.DataFrame,
     current_df: pd.DataFrame,
@@ -197,31 +199,34 @@ def drift_report(
         curr_vals = current_df[col].dropna().values
         psi_val = psi(base_vals, curr_vals)
         kl_val = kl_divergence(base_vals, curr_vals)
-        rows.append({
-            "feature": col,
-            "type": "numerical",
-            "psi": psi_val,
-            "psi_flag": psi_flag(psi_val),
-            "kl_divergence": round(kl_val, 6),
-            "significant_drift": psi_val >= 0.20,
-        })
+        rows.append(
+            {
+                "feature": col,
+                "type": "numerical",
+                "psi": psi_val,
+                "psi_flag": psi_flag(psi_val),
+                "kl_divergence": round(kl_val, 6),
+                "significant_drift": psi_val >= 0.20,
+            }
+        )
 
     for col in categorical_cols:
         if col not in baseline_df.columns or col not in current_df.columns:
             continue
         chi2_result = chi2_drift(baseline_df[col], current_df[col])
-        rows.append({
-            "feature": col,
-            "type": "categorical",
-            "psi": None,
-            "psi_flag": None,
-            "kl_divergence": None,
-            "significant_drift": chi2_result["significant_drift"],
-            **chi2_result,
-        })
+        rows.append(
+            {
+                "feature": col,
+                "type": "categorical",
+                "psi": None,
+                "psi_flag": None,
+                "kl_divergence": None,
+                "significant_drift": chi2_result["significant_drift"],
+                **chi2_result,
+            }
+        )
 
     report_df = pd.DataFrame(rows).sort_values("significant_drift", ascending=False)
     n_drifted = report_df["significant_drift"].sum()
     log.info("drift_report_complete", features=len(rows), drifted=int(n_drifted))
     return report_df
-

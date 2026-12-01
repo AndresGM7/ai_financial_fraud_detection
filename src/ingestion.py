@@ -40,11 +40,13 @@ log = get_logger(__name__)
 
 # ── Pydantic schema ────────────────────────────────────────────────────────────
 
+
 class TransactionRecord(BaseModel):
     """
     Canonical representation of a single financial transaction.
     All downstream modules consume this schema — never raw dicts.
     """
+
     tx_id: str
     user_id: str
     timestamp: datetime
@@ -84,6 +86,7 @@ class TransactionRecord(BaseModel):
 
 class IngestionResult(BaseModel):
     """Summary of a single ingestion run."""
+
     source: str
     format: str
     total_records: int
@@ -94,6 +97,7 @@ class IngestionResult(BaseModel):
 
 
 # ── Ingestion pipeline ─────────────────────────────────────────────────────────
+
 
 class DataIngestionPipeline:
     """
@@ -125,7 +129,9 @@ class DataIngestionPipeline:
             "json": self._load_json_webhooks,
         }
         if fmt not in loaders:
-            raise ValueError(f"Unsupported format '{fmt}'. Choose from: {list(loaders)}")
+            raise ValueError(
+                f"Unsupported format '{fmt}'. Choose from: {list(loaders)}"
+            )
 
         raw_df = loaders[fmt](path)
         return self._validate(raw_df, source=str(path), fmt=fmt)
@@ -204,6 +210,7 @@ class DataIngestionPipeline:
         rejected: list[dict] = []
 
         import math
+
         for row in raw_df.to_dict(orient="records"):
             # Replace float NaN (from CSV nulls) with None before Pydantic
             row = {
@@ -240,4 +247,3 @@ class DataIngestionPipeline:
             rejection_rate=result.rejection_rate,
         )
         return valid_df, result
-

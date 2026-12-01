@@ -50,6 +50,7 @@ log = get_logger(__name__)
 
 # ── 1. Isolation Forest ───────────────────────────────────────────────────────
 
+
 class IForestDetector:
     """
     Isolation Forest wrapper with score normalisation.
@@ -111,6 +112,7 @@ class IForestDetector:
 
 # ── 2. Local Outlier Factor ───────────────────────────────────────────────────
 
+
 class LOFDetector:
     """
     LOF wrapper. Note: LOF is transductive — predict() only works on training
@@ -127,7 +129,7 @@ class LOFDetector:
         self.n_neighbors = n_neighbors or settings.lof_n_neighbors
         self.model = LocalOutlierFactor(
             n_neighbors=self.n_neighbors,
-            novelty=True,       # allows predict on new data
+            novelty=True,  # allows predict on new data
             contamination=settings.isolation_forest_contamination,
             n_jobs=-1,
         )
@@ -161,6 +163,7 @@ class LOFDetector:
 
 
 # ── 3. Autoencoder ────────────────────────────────────────────────────────────
+
 
 class TransactionAutoencoder(nn.Module):
     """
@@ -251,7 +254,9 @@ class AutoencoderDetector:
                 optimiser.step()
                 epoch_loss += loss.item()
             if (epoch + 1) % 10 == 0:
-                log.info("autoencoder_epoch", epoch=epoch+1, loss=round(epoch_loss, 4))
+                log.info(
+                    "autoencoder_epoch", epoch=epoch + 1, loss=round(epoch_loss, 4)
+                )
 
         # Calibrate threshold and scaler on training data
         errors = self._get_errors(X)
@@ -276,12 +281,15 @@ class AutoencoderDetector:
         return (errors > self._threshold).astype(int)
 
     def save(self, path: Path) -> None:
-        torch.save({
-            "state_dict": self.model.state_dict(),
-            "input_dim": self.input_dim,
-            "threshold": self._threshold,
-            "scaler": self._score_scaler,
-        }, path)
+        torch.save(
+            {
+                "state_dict": self.model.state_dict(),
+                "input_dim": self.input_dim,
+                "threshold": self._threshold,
+                "scaler": self._score_scaler,
+            },
+            path,
+        )
 
     @classmethod
     def load(cls, path: Path) -> "AutoencoderDetector":
@@ -296,6 +304,7 @@ class AutoencoderDetector:
 
 
 # ── Ensemble ──────────────────────────────────────────────────────────────────
+
 
 class UnsupervisedEnsemble:
     """
@@ -321,7 +330,9 @@ class UnsupervisedEnsemble:
     def predict_scores(self, X: np.ndarray) -> np.ndarray:
         s_if = self.iforest.predict_scores(X)
         s_lof = self.lof.predict_scores(X)
-        s_ae = self.autoencoder.predict_scores(X) if self.autoencoder else np.zeros(len(X))
+        s_ae = (
+            self.autoencoder.predict_scores(X) if self.autoencoder else np.zeros(len(X))
+        )
         return ((s_if + s_lof + s_ae) / 3).clip(0, 1)
 
     def save(self, model_dir: Path) -> None:
@@ -330,4 +341,3 @@ class UnsupervisedEnsemble:
         self.lof.save(model_dir / "lof.joblib")
         if self.autoencoder:
             self.autoencoder.save(model_dir / "autoencoder.pt")
-

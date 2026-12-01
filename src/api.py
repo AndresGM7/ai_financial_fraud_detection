@@ -89,6 +89,7 @@ app.add_middleware(
 
 # ── Request / Response schemas ─────────────────────────────────────────────────
 
+
 class TransactionRequest(BaseModel):
     tx_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
@@ -102,18 +103,20 @@ class TransactionRequest(BaseModel):
     lat: float | None = None
     lon: float | None = None
 
-    model_config = {"json_schema_extra": {
-        "example": {
-            "tx_id": "TX00000001",
-            "user_id": "U00001",
-            "timestamp": "2024-06-15T02:30:00Z",
-            "amount": 9500.0,
-            "merchant": "western_union",
-            "mcc": 6099,
-            "tx_type": "ACH",
-            "counterparty": "Unknown Overseas Entity",
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "tx_id": "TX00000001",
+                "user_id": "U00001",
+                "timestamp": "2024-06-15T02:30:00Z",
+                "amount": 9500.0,
+                "merchant": "western_union",
+                "mcc": 6099,
+                "tx_type": "ACH",
+                "counterparty": "Unknown Overseas Entity",
+            }
         }
-    }}
+    }
 
 
 class BatchRequest(BaseModel):
@@ -143,6 +146,7 @@ class HealthResponse(BaseModel):
 
 # ── Middleware: per-request structured logging ─────────────────────────────────
 
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
     request_id = new_request_id()
@@ -164,6 +168,7 @@ async def log_requests(request: Request, call_next):
 
 # ── Core scoring logic ────────────────────────────────────────────────────────
 
+
 def _score_transaction(tx_dict: dict[str, Any]) -> DetectionResult:
     """
     Run the full detection pipeline for a single transaction.
@@ -184,8 +189,16 @@ def _score_transaction(tx_dict: dict[str, Any]) -> DetectionResult:
     agent_decision = _agent.run(
         current_tx=row,
         statistical_signals={
-            **{k: row.get(k, 0) for k in ["z_amount", "ewma_z_amount", "tx_count_1h",
-                                             "tx_count_24h", "mcc_high_risk"]},
+            **{
+                k: row.get(k, 0)
+                for k in [
+                    "z_amount",
+                    "ewma_z_amount",
+                    "tx_count_1h",
+                    "tx_count_24h",
+                    "mcc_high_risk",
+                ]
+            },
             "statistical_score": stat_score,
             "unsupervised_score": 0.0,  # placeholder when no model loaded
         },
@@ -204,6 +217,7 @@ def _score_transaction(tx_dict: dict[str, Any]) -> DetectionResult:
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
+
 
 @app.post("/analyze", response_model=FraudResponse, tags=["Detection"])
 async def analyze_transaction(
@@ -333,10 +347,12 @@ async def drift_metrics() -> dict:
     In production: triggered by a weekly Lambda cron job.
     """
     if _history_df is None or _baseline_df is None:
-        return {"status": "no_data", "message": "Load data first via POST /load_history"}
+        return {
+            "status": "no_data",
+            "message": "Load data first via POST /load_history",
+        }
 
     numerical_cols = ["amount", "z_amount", "tx_count_24h", "geo_speed_kmh"]
     categorical_cols = ["tx_type", "merchant_clean"]
     report = drift_report(_baseline_df, _history_df, numerical_cols, categorical_cols)
     return {"drift_report": report.to_dict(orient="records")}
-

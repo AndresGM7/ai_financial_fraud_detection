@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from src.ingestion import (
     DataIngestionPipeline,
@@ -23,8 +24,8 @@ from src.ingestion import (
     TransactionRecord,
 )
 
-
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def _valid_row(overrides: dict | None = None) -> dict:
     """Return a valid transaction dict, optionally overriding fields."""
@@ -49,6 +50,7 @@ def _valid_row(overrides: dict | None = None) -> dict:
 
 
 # ── TransactionRecord schema tests ────────────────────────────────────────────
+
 
 class TestTransactionRecord:
     def test_valid_record_parses_ok(self):
@@ -113,8 +115,11 @@ class TestTransactionRecord:
 
 
 class TestTransactionRecordProperties:
-    @given(amount=st.floats(min_value=0.01, max_value=1_000_000.0,
-                            allow_nan=False, allow_infinity=False))
+    @given(
+        amount=st.floats(
+            min_value=0.01, max_value=1_000_000.0, allow_nan=False, allow_infinity=False
+        )
+    )
     @settings(max_examples=50)
     def test_valid_amounts_always_accepted(self, amount):
         rec = TransactionRecord.model_validate(_valid_row({"amount": amount}))
@@ -131,6 +136,7 @@ class TestTransactionRecordProperties:
 
 
 # ── DataIngestionPipeline — CSV ───────────────────────────────────────────────
+
 
 class TestCSVIngestion:
     def test_valid_csv_loaded(self, tmp_path):
@@ -174,6 +180,7 @@ class TestCSVIngestion:
 
 # ── DataIngestionPipeline — Parquet ──────────────────────────────────────────
 
+
 class TestParquetIngestion:
     def test_valid_parquet_loaded(self, tmp_path):
         df = pd.DataFrame([_valid_row() for _ in range(20)])
@@ -191,13 +198,16 @@ class TestParquetIngestion:
 
 # ── DataIngestionPipeline — JSON ──────────────────────────────────────────────
 
+
 class TestJSONIngestion:
     def _make_webhook(self, row: dict) -> dict:
         return {
             "event_type": "transaction.created",
             "event_id": "abc-123",
             "sent_at": row["timestamp"],
-            "data": {k: v for k, v in row.items() if k not in ("is_fraud", "fraud_type")},
+            "data": {
+                k: v for k, v in row.items() if k not in ("is_fraud", "fraud_type")
+            },
         }
 
     def test_webhook_json_loaded(self, tmp_path):
@@ -225,6 +235,7 @@ class TestJSONIngestion:
 
 # ── DataIngestionPipeline — Stream ───────────────────────────────────────────
 
+
 class TestStreamIngestion:
     def test_stream_yields_batches(self):
         records = [_valid_row({"tx_id": f"TX{i:05d}"}) for i in range(25)]
@@ -239,7 +250,7 @@ class TestStreamIngestion:
     def test_stream_validates_records(self):
         records = [
             _valid_row({"tx_id": "TX00001"}),
-            {**_valid_row(), "amount": -99.0},   # bad
+            {**_valid_row(), "amount": -99.0},  # bad
             _valid_row({"tx_id": "TX00003"}),
         ]
         pipeline = DataIngestionPipeline()
@@ -256,6 +267,7 @@ class TestStreamIngestion:
 
 # ── Unsupported format ────────────────────────────────────────────────────────
 
+
 class TestUnsupportedFormat:
     def test_unsupported_format_raises(self, tmp_path):
         p = tmp_path / "data.xlsx"
@@ -267,10 +279,12 @@ class TestUnsupportedFormat:
 
 # ── NaN handling ──────────────────────────────────────────────────────────────
 
+
 class TestNaNHandling:
     def test_nan_optional_fields_default(self, tmp_path):
         """NaN in optional nullable fields should not reject the record."""
         import math
+
         rows = [_valid_row()]
         # Set lat/lon to NaN (common in CSV null)
         rows[0]["lat"] = float("nan")
@@ -294,4 +308,3 @@ class TestNaNHandling:
         pipeline = DataIngestionPipeline()
         _, result = pipeline.load(csv_path)
         assert result.rejected_records == 1
-

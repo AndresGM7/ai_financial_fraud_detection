@@ -49,6 +49,7 @@ def new_request_id() -> str:
 # ── Timing decorator ──────────────────────────────────────────────────────────
 def timed(fn: Callable) -> Callable:
     """Log execution time of any function."""
+
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         log = get_logger(fn.__qualname__)
@@ -57,6 +58,7 @@ def timed(fn: Callable) -> Callable:
         elapsed_ms = (time.perf_counter() - t0) * 1000
         log.info("executed", latency_ms=round(elapsed_ms, 2))
         return result
+
     return wrapper
 
 
@@ -80,6 +82,7 @@ class CostTracker:
        we can enforce a daily budget, route cheap queries to smaller models
        (e.g. GPT-4o-mini), and report cost-per-alert in dashboards."
     """
+
     cost_per_1k_input: float = 0.005
     cost_per_1k_output: float = 0.015
     daily_budget_usd: float = 50.0
@@ -89,17 +92,21 @@ class CostTracker:
     call_log: list[dict[str, Any]] = field(default_factory=list)
 
     def record(self, model: str, input_tokens: int, output_tokens: int) -> float:
-        cost = (input_tokens / 1000 * self.cost_per_1k_input +
-                output_tokens / 1000 * self.cost_per_1k_output)
+        cost = (
+            input_tokens / 1000 * self.cost_per_1k_input
+            + output_tokens / 1000 * self.cost_per_1k_output
+        )
         self.total_input_tokens += input_tokens
         self.total_output_tokens += output_tokens
-        self.call_log.append({
-            "ts": datetime.now(timezone.utc).isoformat(),
-            "model": model,
-            "input_tokens": input_tokens,
-            "output_tokens": output_tokens,
-            "cost_usd": round(cost, 6),
-        })
+        self.call_log.append(
+            {
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "model": model,
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "cost_usd": round(cost, 6),
+            }
+        )
         return cost
 
     @property
@@ -145,4 +152,3 @@ def to_serialisable(obj: Any) -> Any:
     if isinstance(obj, (list, tuple)):
         return [to_serialisable(i) for i in obj]
     return obj
-

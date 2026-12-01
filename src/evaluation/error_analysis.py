@@ -40,12 +40,14 @@ log = get_logger(__name__)
 # Try importing SHAP (optional, graceful degradation)
 try:
     import shap
+
     HAS_SHAP = True
 except ImportError:
     HAS_SHAP = False
 
 
 # ── Slice analysis ────────────────────────────────────────────────────────────
+
 
 def slice_metrics(
     df: pd.DataFrame,
@@ -84,16 +86,21 @@ def slice_metrics(
         recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
 
-        rows.append({
-            slice_col: val,
-            "n_samples": len(sub),
-            "n_fraud": int(y_t.sum()),
-            "fraud_rate": round(y_t.mean(), 4),
-            "precision": round(precision, 4),
-            "recall": round(recall, 4),
-            "fpr": round(fpr, 4),
-            "tp": tp, "fp": fp, "fn": fn, "tn": tn,
-        })
+        rows.append(
+            {
+                slice_col: val,
+                "n_samples": len(sub),
+                "n_fraud": int(y_t.sum()),
+                "fraud_rate": round(y_t.mean(), 4),
+                "precision": round(precision, 4),
+                "recall": round(recall, 4),
+                "fpr": round(fpr, 4),
+                "tp": tp,
+                "fp": fp,
+                "fn": fn,
+                "tn": tn,
+            }
+        )
 
     return pd.DataFrame(rows).sort_values("n_fraud", ascending=False)
 
@@ -119,7 +126,9 @@ def full_error_analysis(
     }
     for name, col in dimensions.items():
         if col in df.columns:
-            results[name] = slice_metrics(df, y_pred, slice_col=col, label_col=label_col)
+            results[name] = slice_metrics(
+                df, y_pred, slice_col=col, label_col=label_col
+            )
 
     # Amount band analysis
     if "amount" in df.columns:
@@ -129,13 +138,16 @@ def full_error_analysis(
             bins=[0, 100, 500, 1000, 5000, 10000, float("inf")],
             labels=["<$100", "$100–500", "$500–1k", "$1k–5k", "$5k–10k", ">$10k"],
         )
-        results["amount_band"] = slice_metrics(df_copy, y_pred, "amount_band", label_col)
+        results["amount_band"] = slice_metrics(
+            df_copy, y_pred, "amount_band", label_col
+        )
 
     log.info("error_analysis_complete", dimensions=list(results.keys()))
     return results
 
 
 # ── FP / FN sample inspection ─────────────────────────────────────────────────
+
 
 def get_false_positives(
     df: pd.DataFrame,
@@ -160,6 +172,7 @@ def get_false_negatives(
 
 
 # ── SHAP explanations ──────────────────────────────────────────────────────────
+
 
 def shap_summary(
     model: Any,
@@ -214,14 +227,13 @@ def shap_single_transaction(
         sv = explainer.shap_values(x.reshape(1, -1))
         if isinstance(sv, list):
             sv = sv[1]
-        return (
-            pd.DataFrame({
+        return pd.DataFrame(
+            {
                 "feature": feature_names,
                 "shap_value": sv[0],
                 "feature_value": x,
-            })
-            .sort_values("shap_value", key=abs, ascending=False)
-        )
+            }
+        ).sort_values("shap_value", key=abs, ascending=False)
     except Exception as exc:
         log.warning("shap_single_failed", error=str(exc))
         return pd.DataFrame()

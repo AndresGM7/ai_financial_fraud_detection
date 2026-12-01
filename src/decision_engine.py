@@ -54,6 +54,7 @@ log = get_logger(__name__)
 
 # ── Load policy ───────────────────────────────────────────────────────────────
 
+
 def _load_policy(path: Path = Path("config/detection_policy.yaml")) -> dict:
     try:
         return yaml.safe_load(path.read_text())
@@ -64,18 +65,21 @@ def _load_policy(path: Path = Path("config/detection_policy.yaml")) -> dict:
 
 # ── Decision output schema ────────────────────────────────────────────────────
 
+
 @dataclass
 class DetectionResult:
     tx_id: str
     user_id: str
-    raw_score: float           # weighted composite before boosts
-    final_score: float         # after boosts, clipped to [0, 1]
-    decision: str              # "ignore" | "monitor" | "alert"
+    raw_score: float  # weighted composite before boosts
+    final_score: float  # after boosts, clipped to [0, 1]
+    decision: str  # "ignore" | "monitor" | "alert"
     signal_breakdown: dict[str, float] = field(default_factory=dict)
     applied_boosts: list[str] = field(default_factory=list)
     llm_assessment: dict[str, Any] = field(default_factory=dict)
-    suppressed: bool = False   # True if within cooldown window
-    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    suppressed: bool = False  # True if within cooldown window
+    timestamp: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -84,7 +88,9 @@ class DetectionResult:
             "raw_score": round(self.raw_score, 4),
             "final_score": round(self.final_score, 4),
             "decision": self.decision,
-            "signal_breakdown": {k: round(v, 4) for k, v in self.signal_breakdown.items()},
+            "signal_breakdown": {
+                k: round(v, 4) for k, v in self.signal_breakdown.items()
+            },
             "applied_boosts": self.applied_boosts,
             "llm_assessment": self.llm_assessment,
             "suppressed": self.suppressed,
@@ -93,6 +99,7 @@ class DetectionResult:
 
 
 # ── Decision engine ───────────────────────────────────────────────────────────
+
 
 class DecisionEngine:
     """
@@ -117,17 +124,21 @@ class DecisionEngine:
         thresh = self.policy.get("thresholds", {})
         self.alert_threshold = thresh.get("alert", settings.alert_score_threshold)
         self.monitor_threshold = thresh.get("monitor", settings.monitor_score_threshold)
-        self.cooldown_hours = thresh.get("cooldown_hours", settings.alert_cooldown_hours)
+        self.cooldown_hours = thresh.get(
+            "cooldown_hours", settings.alert_cooldown_hours
+        )
 
         self._boosts = self.policy.get("boosts", {})
-        self._llm_boosts = self.policy.get("llm_risk_boost", {
-            "high": 0.50, "medium": 0.15, "low": 0.00
-        })
+        self._llm_boosts = self.policy.get(
+            "llm_risk_boost", {"high": 0.50, "medium": 0.15, "low": 0.00}
+        )
 
         log.info(
             "decision_engine_initialised",
-            w_stat=self.w_stat, w_unsup=self.w_unsup,
-            w_sup=self.w_sup, w_llm=self.w_llm,
+            w_stat=self.w_stat,
+            w_unsup=self.w_unsup,
+            w_sup=self.w_sup,
+            w_llm=self.w_llm,
             alert_threshold=self.alert_threshold,
         )
 
@@ -164,9 +175,9 @@ class DecisionEngine:
             sup_contrib = 0.0
         else:
             raw_score = (
-                self.w_stat * statistical_score +
-                self.w_unsup * unsupervised_score +
-                self.w_sup * supervised_score
+                self.w_stat * statistical_score
+                + self.w_unsup * unsupervised_score
+                + self.w_sup * supervised_score
             )
             sup_contrib = self.w_sup * supervised_score
             w_l = self.w_llm
@@ -195,9 +206,9 @@ class DecisionEngine:
         boost_conditions = {
             "new_counterparty": tx.get("is_new_counterparty", 0) == 1,
             "night_large_wire": (
-                tx.get("is_night", 0) == 1 and
-                tx.get("tx_type", "") == "WIRE" and
-                tx.get("amount", 0) > tx.get("amount_mean_7tx", 0) * 3
+                tx.get("is_night", 0) == 1
+                and tx.get("tx_type", "") == "WIRE"
+                and tx.get("amount", 0) > tx.get("amount_mean_7tx", 0) * 3
             ),
             "rapid_succession": tx.get("tx_count_1h", 0) > 5,
             "geographic_velocity": tx.get("geo_impossible", 0) == 1,
@@ -269,4 +280,3 @@ class DecisionEngine:
     def reset_cooldowns(self) -> None:
         """Clear cooldown log (used in testing and daily resets)."""
         self._alert_log.clear()
-

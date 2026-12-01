@@ -41,8 +41,8 @@ log = get_logger(__name__)
 
 NUMERICAL_FEATURES = [
     "amount",
-    "z_amount",           # Z-score vs user's 7-tx rolling mean
-    "ewma_z_amount",      # EWMA-normalised deviation
+    "z_amount",  # Z-score vs user's 7-tx rolling mean
+    "ewma_z_amount",  # EWMA-normalised deviation
     "amount_mean_7tx",
     "amount_std_7tx",
     "tx_count_1h",
@@ -66,15 +66,23 @@ BINARY_FEATURES = [
 ]
 
 INTERACTION_FEATURES = [
-    "amount_x_night",         # large-amount + night hours
-    "amount_x_new_payee",     # large-amount + new counterparty
-    "velocity_x_new_payee",   # high-velocity + new counterparty
+    "amount_x_night",  # large-amount + night hours
+    "amount_x_new_payee",  # large-amount + new counterparty
+    "velocity_x_new_payee",  # high-velocity + new counterparty
 ]
 
-TX_TYPE_DUMMIES = ["tx_type_ACH", "tx_type_WIRE", "tx_type_ZELLE",
-                   "tx_type_ATM", "tx_type_ONLINE", "tx_type_POS"]
+TX_TYPE_DUMMIES = [
+    "tx_type_ACH",
+    "tx_type_WIRE",
+    "tx_type_ZELLE",
+    "tx_type_ATM",
+    "tx_type_ONLINE",
+    "tx_type_POS",
+]
 
-ALL_FEATURES = NUMERICAL_FEATURES + BINARY_FEATURES + INTERACTION_FEATURES + TX_TYPE_DUMMIES
+ALL_FEATURES = (
+    NUMERICAL_FEATURES + BINARY_FEATURES + INTERACTION_FEATURES + TX_TYPE_DUMMIES
+)
 
 
 def build_features(df: pd.DataFrame) -> pd.DataFrame:
@@ -88,15 +96,13 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     # ── 1. Z-score vs user rolling baseline ───────────────────────────────────
     # Z = (x - μ) / (σ + ε)   ε prevents division by zero for new users
     eps = 1e-6
-    df["z_amount"] = (
-        (df["amount"] - df["amount_mean_7tx"]) /
-        (df["amount_std_7tx"] + eps)
+    df["z_amount"] = (df["amount"] - df["amount_mean_7tx"]) / (
+        df["amount_std_7tx"] + eps
     )
 
     # ── 2. EWMA-normalised deviation ──────────────────────────────────────────
-    df["ewma_z_amount"] = (
-        (df["amount"] - df["amount_ewma"]) /
-        (df["amount_ewma_std"] + eps)
+    df["ewma_z_amount"] = (df["amount"] - df["amount_ewma"]) / (
+        df["amount_ewma_std"] + eps
     )
 
     # ── 3. Interaction features ───────────────────────────────────────────────
@@ -167,4 +173,3 @@ def get_labels(df: pd.DataFrame) -> np.ndarray | None:
     if "is_fraud" not in df.columns or df["is_fraud"].isna().all():
         return None
     return df["is_fraud"].fillna(0).values.astype(int)
-

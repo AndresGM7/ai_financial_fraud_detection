@@ -26,7 +26,6 @@ langchain-openai==0.1.8
 langchain-community==0.2.1
 langgraph==0.1.1
 faiss-cpu==1.8.0          # Vector store for RAG
-instructor==1.2.3         # Structured LLM outputs (Pydantic)
 tiktoken==0.7.0           # Token counting / budget control
 
 # ── API & serving ────────────────────────────────────────────────────────────

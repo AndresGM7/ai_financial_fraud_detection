@@ -57,7 +57,12 @@ FRAUD_TYPOLOGIES = [
             "wire to an unknown foreign entity, typically $5,000–$50,000. "
             "Often preceded by WhatsApp/email contact. Frequent in ACH and WIRE channels."
         ),
-        "red_flags": ["first_time_counterparty", "wire_transfer", "large_amount", "overseas"],
+        "red_flags": [
+            "first_time_counterparty",
+            "wire_transfer",
+            "large_amount",
+            "overseas",
+        ],
         "avg_loss_usd": 10000,
     },
     {
@@ -91,7 +96,12 @@ FRAUD_TYPOLOGIES = [
             ">5 Zelle/ACH transactions to new payees within 60 minutes, "
             "geo_impossible flag likely."
         ),
-        "red_flags": ["geo_impossible", "rapid_succession", "zelle", "new_counterparty"],
+        "red_flags": [
+            "geo_impossible",
+            "rapid_succession",
+            "zelle",
+            "new_counterparty",
+        ],
         "avg_loss_usd": 5000,
     },
     {
@@ -114,7 +124,12 @@ FRAUD_TYPOLOGIES = [
             "at merchants the cardholder has never used. Pattern: multiple ONLINE "
             "transactions at new merchants during night hours."
         ),
-        "red_flags": ["online_transaction", "night_hours", "new_merchant", "small_amounts"],
+        "red_flags": [
+            "online_transaction",
+            "night_hours",
+            "new_merchant",
+            "small_amounts",
+        ],
         "avg_loss_usd": 300,
     },
     {
@@ -133,6 +148,7 @@ FRAUD_TYPOLOGIES = [
 
 
 # ── Simple TF-IDF encoder (no API needed for KB) ──────────────────────────────
+
 
 class KnowledgeBaseRetriever:
     """
@@ -164,28 +180,32 @@ class KnowledgeBaseRetriever:
 
     def _build_index(self) -> None:
         """Build vocabulary and FAISS index from knowledge base documents."""
-        all_text = " ".join(
-            d["title"] + " " + d["description"] for d in self.documents
-        )
+        all_text = " ".join(d["title"] + " " + d["description"] for d in self.documents)
         tokens = set(self._tokenise(all_text))
         self._vocab = {tok: i for i, tok in enumerate(sorted(tokens))}
 
-        vectors = np.stack([
-            self._tfidf_vector(d["title"] + " " + d["description"])
-            for d in self.documents
-        ])
+        vectors = np.stack(
+            [
+                self._tfidf_vector(d["title"] + " " + d["description"])
+                for d in self.documents
+            ]
+        )
         self._vectors = vectors
 
         self._index = faiss.IndexFlatIP(vectors.shape[1])
         faiss.normalize_L2(vectors)
         self._index.add(vectors)
-        log.info("kb_index_built", n_docs=len(self.documents), vocab_size=len(self._vocab))
+        log.info(
+            "kb_index_built", n_docs=len(self.documents), vocab_size=len(self._vocab)
+        )
 
     def retrieve(self, query: str) -> list[dict[str, Any]]:
         """Return top-k most relevant fraud typology documents for a query."""
         q_vec = self._tfidf_vector(query).reshape(1, -1)
         faiss.normalize_L2(q_vec)
-        scores, indices = self._index.search(q_vec, min(self.top_k, len(self.documents)))
+        scores, indices = self._index.search(
+            q_vec, min(self.top_k, len(self.documents))
+        )
         results = []
         for score, idx in zip(scores[0], indices[0]):
             if idx >= 0:
@@ -196,6 +216,7 @@ class KnowledgeBaseRetriever:
 
 
 # ── User history context builder ──────────────────────────────────────────────
+
 
 @dataclass
 class UserContext:
@@ -224,8 +245,7 @@ class UserContext:
             "new_counterparty_rate": round(self.new_counterparty_rate, 3),
             "avg_tx_per_day": round(self.avg_tx_count_per_day, 2),
             "relevant_fraud_patterns": [
-                {"id": t["id"], "title": t["title"]}
-                for t in self.top_fraud_typologies
+                {"id": t["id"], "title": t["title"]} for t in self.top_fraud_typologies
             ],
         }
 
@@ -276,7 +296,10 @@ class UserHistoryRetriever:
         amounts = user_df["amount"]
 
         # Build query for KB from current transaction signals
-        query_parts = [str(current_tx.get("merchant", "")), str(current_tx.get("tx_type", ""))]
+        query_parts = [
+            str(current_tx.get("merchant", "")),
+            str(current_tx.get("tx_type", "")),
+        ]
         if current_tx.get("is_new_counterparty"):
             query_parts.append("new counterparty")
         if current_tx.get("is_night"):
@@ -293,11 +316,21 @@ class UserHistoryRetriever:
             std_amount=float(amounts.std()),
             median_amount=float(amounts.median()),
             p95_amount=float(amounts.quantile(0.95)),
-            common_merchants=list(user_df["merchant_clean"].value_counts().head(5).index),
+            common_merchants=list(
+                user_df["merchant_clean"].value_counts().head(5).index
+            ),
             common_tx_types=list(user_df["tx_type"].value_counts().head(3).index),
-            night_activity_ratio=float(user_df["is_night"].mean()) if "is_night" in user_df else 0.0,
-            new_counterparty_rate=float(user_df["is_new_counterparty"].mean()) if "is_new_counterparty" in user_df else 0.0,
-            avg_tx_count_per_day=float(len(user_df) / max((user_df["timestamp"].max() - user_df["timestamp"].min()).days, 1)),
+            night_activity_ratio=(
+                float(user_df["is_night"].mean()) if "is_night" in user_df else 0.0
+            ),
+            new_counterparty_rate=(
+                float(user_df["is_new_counterparty"].mean())
+                if "is_new_counterparty" in user_df
+                else 0.0
+            ),
+            avg_tx_count_per_day=float(
+                len(user_df)
+                / max((user_df["timestamp"].max() - user_df["timestamp"].min()).days, 1)
+            ),
             top_fraud_typologies=relevant_typologies,
         )
-

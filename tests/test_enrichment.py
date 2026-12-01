@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
-from hypothesis import given, settings, strategies as st
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from src.enrichment import (
     _haversine_km,
@@ -17,8 +18,8 @@ from src.enrichment import (
     normalise_merchant,
 )
 
-
 # ── Merchant normalisation ────────────────────────────────────────────────────
+
 
 class TestNormaliseMerchant:
     def test_known_alias(self):
@@ -53,9 +54,12 @@ class TestNormaliseMerchant:
 
 # ── Haversine distance ────────────────────────────────────────────────────────
 
+
 class TestHaversine:
     def test_same_point(self):
-        assert _haversine_km(40.71, -74.01, 40.71, -74.01) == pytest.approx(0.0, abs=0.01)
+        assert _haversine_km(40.71, -74.01, 40.71, -74.01) == pytest.approx(
+            0.0, abs=0.01
+        )
 
     def test_ny_to_la(self):
         dist = _haversine_km(40.71, -74.01, 34.05, -118.24)
@@ -79,48 +83,56 @@ class TestHaversine:
 
 # ── Enrichment pipeline ───────────────────────────────────────────────────────
 
+
 @pytest.fixture
 def sample_df() -> pd.DataFrame:
-    return pd.DataFrame([
-        {
-            "tx_id": "TX00000001",
-            "user_id": "U00001",
-            "timestamp": "2024-06-15 02:30:00+00:00",
-            "amount": 9500.0,
-            "merchant": "western_union",
-            "mcc": 6099,
-            "tx_type": "ACH",
-            "counterparty": "Unknown",
-            "currency": "USD",
-            "lat": 40.71,
-            "lon": -74.01,
-            "is_fraud": 1,
-            "fraud_type": "romance_scam",
-        },
-        {
-            "tx_id": "TX00000002",
-            "user_id": "U00001",
-            "timestamp": "2024-06-15 10:00:00+00:00",
-            "amount": 45.0,
-            "merchant": "starbucks",
-            "mcc": 5812,
-            "tx_type": "POS",
-            "counterparty": "Starbucks",
-            "currency": "USD",
-            "lat": 40.72,
-            "lon": -74.02,
-            "is_fraud": 0,
-            "fraud_type": None,
-        },
-    ])
+    return pd.DataFrame(
+        [
+            {
+                "tx_id": "TX00000001",
+                "user_id": "U00001",
+                "timestamp": "2024-06-15 02:30:00+00:00",
+                "amount": 9500.0,
+                "merchant": "western_union",
+                "mcc": 6099,
+                "tx_type": "ACH",
+                "counterparty": "Unknown",
+                "currency": "USD",
+                "lat": 40.71,
+                "lon": -74.01,
+                "is_fraud": 1,
+                "fraud_type": "romance_scam",
+            },
+            {
+                "tx_id": "TX00000002",
+                "user_id": "U00001",
+                "timestamp": "2024-06-15 10:00:00+00:00",
+                "amount": 45.0,
+                "merchant": "starbucks",
+                "mcc": 5812,
+                "tx_type": "POS",
+                "counterparty": "Starbucks",
+                "currency": "USD",
+                "lat": 40.72,
+                "lon": -74.02,
+                "is_fraud": 0,
+                "fraud_type": None,
+            },
+        ]
+    )
 
 
 class TestEnrichTransactions:
     def test_output_has_expected_columns(self, sample_df):
         enriched = enrich_transactions(sample_df)
         expected_cols = [
-            "merchant_clean", "hour", "is_night", "is_weekend",
-            "amount_mean_7tx", "amount_std_7tx", "tx_count_1h",
+            "merchant_clean",
+            "hour",
+            "is_night",
+            "is_weekend",
+            "amount_mean_7tx",
+            "amount_std_7tx",
+            "tx_count_1h",
         ]
         for col in expected_cols:
             assert col in enriched.columns, f"Missing column: {col}"
@@ -149,4 +161,3 @@ class TestEnrichTransactions:
         first_tx = enriched.sort_values("timestamp").groupby("user_id").first()
         # amount_mean_7tx uses shift(1) so first row gets NaN → filled to 0
         assert first_tx["amount_mean_7tx"].isna().sum() == 0
-

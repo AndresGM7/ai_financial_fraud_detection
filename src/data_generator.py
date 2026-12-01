@@ -61,7 +61,7 @@ MCC_MAP: dict[str, int] = {
     "netflix": 7922,
     "apple": 5732,
     "google": 7372,
-    "western_union": 6099,   # money transfer — high-risk
+    "western_union": 6099,  # money transfer — high-risk
     "moneygram": 6099,
     "wire_transfer": 6012,
     "atm_withdrawal": 6011,
@@ -69,9 +69,18 @@ MCC_MAP: dict[str, int] = {
 }
 
 NORMAL_MERCHANTS = [
-    "amazon", "walmart", "target", "cvs", "walgreens",
-    "whole_foods", "starbucks", "mcdonalds", "uber", "lyft",
-    "netflix", "apple",
+    "amazon",
+    "walmart",
+    "target",
+    "cvs",
+    "walgreens",
+    "whole_foods",
+    "starbucks",
+    "mcdonalds",
+    "uber",
+    "lyft",
+    "netflix",
+    "apple",
 ]
 
 HIGH_RISK_MERCHANTS = ["western_union", "moneygram", "wire_transfer"]
@@ -90,6 +99,7 @@ US_CITIES = [
 
 # ── User profile generation ───────────────────────────────────────────────────
 
+
 def _make_user(user_id: int) -> dict[str, Any]:
     city = random.choice(US_CITIES)
     age = rng.integers(62, 90)  # older-adult demographic (Carefull's focus)
@@ -107,6 +117,7 @@ def _make_user(user_id: int) -> dict[str, Any]:
 
 
 # ── Normal transaction factory ────────────────────────────────────────────────
+
 
 def _normal_tx(
     tx_id: int,
@@ -145,19 +156,22 @@ def _normal_tx(
 
 # ── Fraud pattern factories ───────────────────────────────────────────────────
 
+
 def _romance_scam_tx(tx_id: int, user: dict, base_dt: datetime) -> dict[str, Any]:
     """Large first-time wire to unknown foreign entity."""
     tx = _normal_tx(tx_id, user, base_dt)
-    tx.update({
-        "tx_id": f"TX{tx_id:08d}",
-        "amount": round(float(rng.uniform(3000, 25000)), 2),
-        "merchant": "wire_transfer",
-        "mcc": MCC_MAP["wire_transfer"],
-        "tx_type": "WIRE",
-        "counterparty": fake.name() + " (overseas)",
-        "is_fraud": 1,
-        "fraud_type": "romance_scam",
-    })
+    tx.update(
+        {
+            "tx_id": f"TX{tx_id:08d}",
+            "amount": round(float(rng.uniform(3000, 25000)), 2),
+            "merchant": "wire_transfer",
+            "mcc": MCC_MAP["wire_transfer"],
+            "tx_type": "WIRE",
+            "counterparty": fake.name() + " (overseas)",
+            "is_fraud": 1,
+            "fraud_type": "romance_scam",
+        }
+    )
     return tx
 
 
@@ -168,17 +182,19 @@ def _lottery_scam_tx(tx_id: int, user: dict, base_dt: datetime) -> list[dict]:
         tx = _normal_tx(tx_id + i, user, base_dt)
         minute_offset = i * int(rng.integers(10, 20))
         dt = base_dt + timedelta(minutes=minute_offset)
-        tx.update({
-            "tx_id": f"TX{(tx_id + i):08d}",
-            "timestamp": dt.isoformat(),
-            "amount": round(float(rng.uniform(200, 900)), 2),
-            "merchant": random.choice(HIGH_RISK_MERCHANTS),
-            "mcc": MCC_MAP["western_union"],
-            "tx_type": "ACH",
-            "counterparty": "PRIZE CLAIM CENTER",
-            "is_fraud": 1,
-            "fraud_type": "lottery_scam",
-        })
+        tx.update(
+            {
+                "tx_id": f"TX{(tx_id + i):08d}",
+                "timestamp": dt.isoformat(),
+                "amount": round(float(rng.uniform(200, 900)), 2),
+                "merchant": random.choice(HIGH_RISK_MERCHANTS),
+                "mcc": MCC_MAP["western_union"],
+                "tx_type": "ACH",
+                "counterparty": "PRIZE CLAIM CENTER",
+                "is_fraud": 1,
+                "fraud_type": "lottery_scam",
+            }
+        )
         txs.append(tx)
     return txs
 
@@ -187,19 +203,21 @@ def _card_not_present_tx(tx_id: int, user: dict, base_dt: datetime) -> dict[str,
     """3–5 AM online purchase at unfamiliar merchant."""
     tx = _normal_tx(tx_id, user, base_dt)
     dt = base_dt.replace(hour=int(rng.integers(1, 5)), minute=int(rng.integers(0, 59)))
-    tx.update({
-        "tx_id": f"TX{tx_id:08d}",
-        "timestamp": dt.isoformat(),
-        "amount": round(float(rng.uniform(100, 1500)), 2),
-        "merchant": fake.domain_word(),   # unfamiliar merchant
-        "mcc": 5999,
-        "tx_type": "ONLINE",
-        "counterparty": fake.company(),
-        "lat": round(float(rng.uniform(25, 48)), 4),
-        "lon": round(float(rng.uniform(-120, -70)), 4),
-        "is_fraud": 1,
-        "fraud_type": "card_not_present",
-    })
+    tx.update(
+        {
+            "tx_id": f"TX{tx_id:08d}",
+            "timestamp": dt.isoformat(),
+            "amount": round(float(rng.uniform(100, 1500)), 2),
+            "merchant": fake.domain_word(),  # unfamiliar merchant
+            "mcc": 5999,
+            "tx_type": "ONLINE",
+            "counterparty": fake.company(),
+            "lat": round(float(rng.uniform(25, 48)), 4),
+            "lon": round(float(rng.uniform(-120, -70)), 4),
+            "is_fraud": 1,
+            "fraud_type": "card_not_present",
+        }
+    )
     return tx
 
 
@@ -209,16 +227,18 @@ def _account_takeover_burst(tx_id: int, user: dict, base_dt: datetime) -> list[d
     for i in range(int(rng.integers(5, 9))):
         tx = _normal_tx(tx_id + i, user, base_dt)
         dt = base_dt + timedelta(minutes=i * int(rng.integers(5, 12)))
-        tx.update({
-            "tx_id": f"TX{(tx_id + i):08d}",
-            "timestamp": dt.isoformat(),
-            "amount": round(float(rng.uniform(50, 500)), 2),
-            "merchant": fake.company().lower().replace(" ", "_"),
-            "tx_type": "ZELLE",
-            "counterparty": fake.name(),
-            "is_fraud": 1,
-            "fraud_type": "account_takeover",
-        })
+        tx.update(
+            {
+                "tx_id": f"TX{(tx_id + i):08d}",
+                "timestamp": dt.isoformat(),
+                "amount": round(float(rng.uniform(50, 500)), 2),
+                "merchant": fake.company().lower().replace(" ", "_"),
+                "tx_type": "ZELLE",
+                "counterparty": fake.name(),
+                "is_fraud": 1,
+                "fraud_type": "account_takeover",
+            }
+        )
         txs.append(tx)
     return txs
 
@@ -230,17 +250,19 @@ def _structuring_tx(tx_id: int, user: dict, base_dt: datetime) -> list[dict]:
         tx = _normal_tx(tx_id + i, user, base_dt)
         dt = base_dt + timedelta(hours=i * int(rng.integers(1, 6)))
         amount = round(float(rng.uniform(8000, 9800)), 2)
-        tx.update({
-            "tx_id": f"TX{(tx_id + i):08d}",
-            "timestamp": dt.isoformat(),
-            "amount": amount,
-            "merchant": "atm_withdrawal",
-            "mcc": MCC_MAP["atm_withdrawal"],
-            "tx_type": "ATM",
-            "counterparty": "CASH",
-            "is_fraud": 1,
-            "fraud_type": "structuring",
-        })
+        tx.update(
+            {
+                "tx_id": f"TX{(tx_id + i):08d}",
+                "timestamp": dt.isoformat(),
+                "amount": amount,
+                "merchant": "atm_withdrawal",
+                "mcc": MCC_MAP["atm_withdrawal"],
+                "tx_type": "ATM",
+                "counterparty": "CASH",
+                "is_fraud": 1,
+                "fraud_type": "structuring",
+            }
+        )
         txs.append(tx)
     return txs
 
@@ -258,6 +280,7 @@ FRAUD_BURST_FACTORIES = [
 
 
 # ── Main generator ────────────────────────────────────────────────────────────
+
 
 def generate_transactions(
     n_users: int | None = None,
@@ -316,6 +339,7 @@ def generate_transactions(
 
 # ── Export helpers ────────────────────────────────────────────────────────────
 
+
 def save_all_formats(df: pd.DataFrame, out_dir: Path = Path("data/raw")) -> None:
     """
     Persist transactions in three formats:
@@ -342,7 +366,11 @@ def save_all_formats(df: pd.DataFrame, out_dir: Path = Path("data/raw")) -> None
         payload = {
             "event_type": "transaction.created",
             "event_id": str(fake.uuid4()),
-            "sent_at": row["timestamp"].isoformat() if hasattr(row["timestamp"], "isoformat") else str(row["timestamp"]),
+            "sent_at": (
+                row["timestamp"].isoformat()
+                if hasattr(row["timestamp"], "isoformat")
+                else str(row["timestamp"])
+            ),
             "data": {
                 k: (v.isoformat() if hasattr(v, "isoformat") else v)
                 for k, v in row.items()
@@ -369,4 +397,3 @@ if __name__ == "__main__":
     save_all_formats(df)
     print(f"\nDataset shape: {df.shape}")
     print(df["fraud_type"].value_counts(dropna=False))
-

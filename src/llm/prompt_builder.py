@@ -102,7 +102,9 @@ def build_prompt(
     profile_section = _format_user_profile(user_context)
 
     # ── Section 4: Fraud typologies ───────────────────────────────────────────
-    typology_section = _format_typologies(user_context.get("relevant_fraud_patterns", []))
+    typology_section = _format_typologies(
+        user_context.get("relevant_fraud_patterns", [])
+    )
 
     # Assemble with budget enforcement
     core = tx_section + "\n\n" + signals_section
@@ -120,18 +122,25 @@ def build_prompt(
     else:
         # Truncate profile to fit budget
         lines = profile_section.split("\n")
-        profile_content = "\n".join(lines[:max(1, remaining // 30)])
-        log.warning("profile_truncated_budget", kept_lines=len(profile_content.split("\n")))
+        profile_content = "\n".join(lines[: max(1, remaining // 30)])
+        log.warning(
+            "profile_truncated_budget", kept_lines=len(profile_content.split("\n"))
+        )
 
-    user_message = "\n\n".join(filter(None, [
-        "## Transaction Under Review",
-        core,
-        "## Relevant Fraud Patterns",
-        type_content,
-        "## User Historical Profile",
-        profile_content,
-        "\nAnalyse this transaction and return your JSON assessment.",
-    ]))
+    user_message = "\n\n".join(
+        filter(
+            None,
+            [
+                "## Transaction Under Review",
+                core,
+                "## Relevant Fraud Patterns",
+                type_content,
+                "## User Historical Profile",
+                profile_content,
+                "\nAnalyse this transaction and return your JSON assessment.",
+            ],
+        )
+    )
 
     total_tokens = _count_tokens(SYSTEM_PROMPT) + _count_tokens(user_message)
     log.debug("prompt_built", total_tokens=total_tokens, budget=max_tokens)
@@ -203,4 +212,3 @@ def _format_typologies(typologies: list[dict]) -> str:
             lines.append(f"  Red flags: {', '.join(flags)}")
         lines.append("")
     return "\n".join(lines)
-

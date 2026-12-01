@@ -42,6 +42,7 @@ log = get_logger(__name__)
 @dataclass
 class FeatureGroup:
     """Represents a versioned set of features for a given entity."""
+
     name: str
     version: str
     features: list[str]
@@ -54,11 +55,24 @@ TRANSACTION_FEATURES = FeatureGroup(
     version="v1.0",
     entity_key="tx_id",
     features=[
-        "z_amount", "ewma_z_amount", "tx_count_1h", "tx_count_24h",
-        "tx_count_7d", "amount_sum_24h", "is_night", "is_new_counterparty",
-        "geo_impossible", "geo_speed_kmh", "mcc_high_risk",
-        "hour_sin", "hour_cos", "dow_sin", "dow_cos",
-        "amount_x_night", "amount_x_new_payee", "velocity_x_new_payee",
+        "z_amount",
+        "ewma_z_amount",
+        "tx_count_1h",
+        "tx_count_24h",
+        "tx_count_7d",
+        "amount_sum_24h",
+        "is_night",
+        "is_new_counterparty",
+        "geo_impossible",
+        "geo_speed_kmh",
+        "mcc_high_risk",
+        "hour_sin",
+        "hour_cos",
+        "dow_sin",
+        "dow_cos",
+        "amount_x_night",
+        "amount_x_new_payee",
+        "velocity_x_new_payee",
     ],
 )
 
@@ -67,7 +81,10 @@ USER_PROFILE_FEATURES = FeatureGroup(
     version="v1.0",
     entity_key="user_id",
     features=[
-        "amount_mean_7tx", "amount_std_7tx", "amount_ewma", "amount_ewma_std",
+        "amount_mean_7tx",
+        "amount_std_7tx",
+        "amount_ewma",
+        "amount_ewma_std",
     ],
 )
 
@@ -145,7 +162,9 @@ class FeatureStore:
         Used at startup to warm the cache from the offline store.
         """
         feat_cols = [c for c in group.features if c in df.columns]
-        for _, row in df.groupby(group.entity_key)[feat_cols].mean().reset_index().iterrows():
+        for _, row in (
+            df.groupby(group.entity_key)[feat_cols].mean().reset_index().iterrows()
+        ):
             self.write_online(
                 user_id=row[group.entity_key],
                 features={c: float(row[c]) for c in feat_cols if c in row},
@@ -161,4 +180,3 @@ class FeatureStore:
 
 # Module-level singleton
 feature_store = FeatureStore()
-

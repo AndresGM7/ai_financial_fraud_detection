@@ -56,6 +56,7 @@ from xgboost import XGBClassifier
 
 try:
     from lightgbm import LGBMClassifier
+
     HAS_LGBM = True
 except ImportError:
     HAS_LGBM = False
@@ -68,6 +69,7 @@ log = get_logger(__name__)
 
 # ── Helper: class weight ratio ────────────────────────────────────────────────
 
+
 def _pos_weight(y: np.ndarray) -> float:
     """scale_pos_weight for XGBoost = n_neg / n_pos."""
     n_pos = y.sum()
@@ -77,6 +79,7 @@ def _pos_weight(y: np.ndarray) -> float:
 
 # ── 1. Logistic Regression ────────────────────────────────────────────────────
 
+
 class LogisticDetector:
     """
     L2-regularised logistic regression with StandardScaler and calibration.
@@ -84,24 +87,27 @@ class LogisticDetector:
     """
 
     def __init__(self, C: float = 1.0) -> None:
-        self.pipeline = Pipeline([
-            ("scaler", StandardScaler()),
-            ("clf", LogisticRegression(
-                C=C,
-                class_weight="balanced",
-                max_iter=1000,
-                random_state=settings.random_seed,
-            )),
-        ])
+        self.pipeline = Pipeline(
+            [
+                ("scaler", StandardScaler()),
+                (
+                    "clf",
+                    LogisticRegression(
+                        C=C,
+                        class_weight="balanced",
+                        max_iter=1000,
+                        random_state=settings.random_seed,
+                    ),
+                ),
+            ]
+        )
         self.calibrated: CalibratedClassifierCV | None = None
         self.is_fitted = False
 
     @timed
     def fit(self, X: np.ndarray, y: np.ndarray) -> "LogisticDetector":
         X_res, y_res = _apply_smote(X, y)
-        self.calibrated = CalibratedClassifierCV(
-            self.pipeline, cv=3, method="isotonic"
-        )
+        self.calibrated = CalibratedClassifierCV(self.pipeline, cv=3, method="isotonic")
         self.calibrated.fit(X_res, y_res)
         self.is_fitted = True
         train_pr_auc = average_precision_score(y, self.predict_proba(X))
@@ -119,10 +125,9 @@ class LogisticDetector:
         lr = self.calibrated.estimator.named_steps["clf"]
         scaler = self.calibrated.estimator.named_steps["scaler"]
         coefs = lr.coef_[0]
-        return (
-            pd.DataFrame({"feature": feature_names, "coefficient": coefs})
-            .sort_values("coefficient", key=abs, ascending=False)
-        )
+        return pd.DataFrame(
+            {"feature": feature_names, "coefficient": coefs}
+        ).sort_values("coefficient", key=abs, ascending=False)
 
     def save(self, path: Path) -> None:
         joblib.dump(self.calibrated, path)
@@ -136,6 +141,7 @@ class LogisticDetector:
 
 
 # ── 2. XGBoost ────────────────────────────────────────────────────────────────
+
 
 class XGBoostDetector:
     """
@@ -152,7 +158,7 @@ class XGBoostDetector:
             "reg_alpha": 0.1,
             "reg_lambda": 1.0,
             "use_label_encoder": False,
-            "eval_metric": "aucpr",    # AP on train set
+            "eval_metric": "aucpr",  # AP on train set
             "random_state": settings.random_seed,
             "n_jobs": -1,
             **kwargs,
@@ -186,7 +192,11 @@ class XGBoostDetector:
         self.is_fitted = True
 
         pr_auc = average_precision_score(y, self.predict_proba(X))
-        log.info("xgboost_fitted", pr_auc=round(pr_auc, 4), n_estimators=self.params["n_estimators"])
+        log.info(
+            "xgboost_fitted",
+            pr_auc=round(pr_auc, 4),
+            n_estimators=self.params["n_estimators"],
+        )
         return self
 
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
@@ -200,20 +210,22 @@ class XGBoostDetector:
         return self.explainer.shap_values(X)
 
     def feature_importance_df(self) -> pd.DataFrame:
-        return (
-            pd.DataFrame({
+        return pd.DataFrame(
+            {
                 "feature": self.feature_names,
                 "importance": self.model.feature_importances_,
-            })
-            .sort_values("importance", ascending=False)
-        )
+            }
+        ).sort_values("importance", ascending=False)
 
     def save(self, path: Path) -> None:
-        joblib.dump({
-            "model": self.model,
-            "explainer": self.explainer,
-            "feature_names": self.feature_names,
-        }, path)
+        joblib.dump(
+            {
+                "model": self.model,
+                "explainer": self.explainer,
+                "feature_names": self.feature_names,
+            },
+            path,
+        )
 
     @classmethod
     def load(cls, path: Path) -> "XGBoostDetector":
@@ -227,6 +239,7 @@ class XGBoostDetector:
 
 
 # ── 3. LightGBM ───────────────────────────────────────────────────────────────
+
 
 class LGBMDetector:
     """
@@ -270,6 +283,7 @@ class LGBMDetector:
 
 # ── SMOTE utility ─────────────────────────────────────────────────────────────
 
+
 def _apply_smote(
     X: np.ndarray,
     y: np.ndarray,
@@ -286,7 +300,9 @@ def _apply_smote(
     """
     n_minority = y.sum()
     if n_minority < 10:
-        log.warning("smote_skipped", reason="too_few_minority_samples", n=int(n_minority))
+        log.warning(
+            "smote_skipped", reason="too_few_minority_samples", n=int(n_minority)
+        )
         return X, y
 
     min_neighbors = min(5, int(n_minority) - 1)
@@ -296,6 +312,10 @@ def _apply_smote(
         random_state=settings.random_seed,
     )
     X_res, y_res = smote.fit_resample(X, y)
-    log.info("smote_applied", before=len(y), after=len(y_res), minority_after=int(y_res.sum()))
+    log.info(
+        "smote_applied",
+        before=len(y),
+        after=len(y_res),
+        minority_after=int(y_res.sum()),
+    )
     return X_res, y_res
-

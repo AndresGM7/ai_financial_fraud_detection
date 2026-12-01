@@ -50,9 +50,11 @@ log = get_logger(__name__)
 
 # ── State schema ──────────────────────────────────────────────────────────────
 
+
 @dataclass
 class AgentState:
     """Mutable state passed between nodes in the investigation graph."""
+
     # Inputs
     current_tx: dict[str, Any] = field(default_factory=dict)
     statistical_signals: dict[str, Any] = field(default_factory=dict)
@@ -75,6 +77,7 @@ class AgentState:
 @dataclass
 class FraudDecision:
     """Final output of the agent."""
+
     tx_id: str
     user_id: str
     assessment: LLMAssessment
@@ -92,6 +95,7 @@ class FraudDecision:
 
 
 # ── Agent nodes ───────────────────────────────────────────────────────────────
+
 
 class FraudInvestigationAgent:
     """
@@ -161,7 +165,9 @@ class FraudInvestigationAgent:
                     history_df=history_df,
                     current_tx=state.current_tx,
                 )
-                state.log_step(f"context_retrieved: {len(state.user_context.top_fraud_typologies)} typologies")
+                state.log_step(
+                    f"context_retrieved: {len(state.user_context.top_fraud_typologies)} typologies"
+                )
             except Exception as exc:
                 log.warning("context_retrieval_failed", error=str(exc))
                 state.log_step(f"context_retrieval_failed: {exc}")
@@ -289,4 +295,3 @@ class FraudInvestigationAgent:
 #     graph.add_edge("deep_investigation", "finalise")
 #     graph.add_edge("finalise", END)
 #     return graph.compile()
-

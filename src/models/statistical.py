@@ -46,6 +46,7 @@ log = get_logger(__name__)
 
 # ── 1. Z-score detector ───────────────────────────────────────────────────────
 
+
 def zscore_flag(
     df: pd.DataFrame,
     threshold: float | None = None,
@@ -88,6 +89,7 @@ def zscore_score(df: pd.DataFrame) -> pd.Series:
 
 # ── 2. EWMA detector ──────────────────────────────────────────────────────────
 
+
 def ewma_flag(df: pd.DataFrame, threshold: float | None = None) -> pd.Series:
     """
     Flag transactions deviating significantly from EWMA baseline.
@@ -104,6 +106,7 @@ def ewma_score(df: pd.DataFrame) -> pd.Series:
 
 
 # ── 3. CUSUM detector ─────────────────────────────────────────────────────────
+
 
 def cusum_scores(
     series: pd.Series,
@@ -134,7 +137,7 @@ def cusum_scores(
 
     cusum_pos = np.zeros(len(values))
     for i in range(1, len(values)):
-        cusum_pos[i] = max(0.0, cusum_pos[i-1] + (values[i] - mu - k))
+        cusum_pos[i] = max(0.0, cusum_pos[i - 1] + (values[i] - mu - k))
 
     # Normalise to [0, 1]
     max_val = float(cusum_pos.max()) if cusum_pos.max() > 0 else 1.0
@@ -159,6 +162,7 @@ def cusum_flag_per_user(
 
 # ── 4. Rules engine ───────────────────────────────────────────────────────────
 
+
 @dataclass
 class Rule:
     name: str
@@ -172,22 +176,24 @@ class Rule:
 @dataclass
 class NightLargeWireRule(Rule):
     """Large wire transfer during night hours to a new counterparty."""
+
     name: str = "night_large_wire"
     description: str = "Wire > 3× user baseline at night to new counterparty"
     weight: float = 0.9
 
     def apply(self, df: pd.DataFrame) -> pd.Series:
         return (
-            (df["is_night"] == 1) &
-            (df.get("tx_type_WIRE", pd.Series(0, index=df.index)) == 1) &
-            (df["amount"] > df["amount_mean_7tx"] * 3) &
-            (df["is_new_counterparty"] == 1)
+            (df["is_night"] == 1)
+            & (df.get("tx_type_WIRE", pd.Series(0, index=df.index)) == 1)
+            & (df["amount"] > df["amount_mean_7tx"] * 3)
+            & (df["is_new_counterparty"] == 1)
         ).astype(int)
 
 
 @dataclass
 class RapidSuccessionRule(Rule):
     """Multiple transactions within 1 hour (account takeover signal)."""
+
     name: str = "rapid_succession"
     description: str = "> 5 transactions in last hour"
     weight: float = 0.8
@@ -199,6 +205,7 @@ class RapidSuccessionRule(Rule):
 @dataclass
 class GeographicImpossibilityRule(Rule):
     """Physically impossible travel speed between consecutive transactions."""
+
     name: str = "geo_impossible"
     description: str = "Travel speed > 900 km/h between transactions"
     weight: float = 0.95
@@ -210,6 +217,7 @@ class GeographicImpossibilityRule(Rule):
 @dataclass
 class StructuringRule(Rule):
     """Multiple ATM withdrawals just under $10,000 (BSA threshold)."""
+
     name: str = "structuring"
     description: str = "ATM withdrawal $8,000–$9,999 repeated"
     weight: float = 0.85
@@ -223,6 +231,7 @@ class StructuringRule(Rule):
 @dataclass
 class HighRiskMccRule(Rule):
     """Transaction at a money-transfer MCC (Western Union, MoneyGram)."""
+
     name: str = "high_risk_mcc"
     description: str = "Transaction at high-risk MCC (money transfer, gambling)"
     weight: float = 0.6
@@ -273,6 +282,7 @@ class RulesEngine:
 
 # ── 5. Statistical ensemble ───────────────────────────────────────────────────
 
+
 def statistical_score(df: pd.DataFrame) -> pd.Series:
     """
     Combine all statistical signals into a single normalised score [0, 1].
@@ -290,4 +300,3 @@ def statistical_score(df: pd.DataFrame) -> pd.Series:
 
     score = 0.3 * s_zscore + 0.4 * s_ewma + 0.3 * s_rules
     return score.clip(0, 1)
-

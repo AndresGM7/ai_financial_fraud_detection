@@ -48,6 +48,7 @@ log = get_logger(__name__)
 
 # ── Time-based cross-validation ───────────────────────────────────────────────
 
+
 def time_series_cv(
     model_factory: Callable,
     X: np.ndarray,
@@ -105,7 +106,15 @@ def time_series_cv(
         )
 
     # Aggregate across folds
-    numeric_keys = ["precision", "recall", "f1", f"f{beta}", "pr_auc", "roc_auc", "cost_weighted_score"]
+    numeric_keys = [
+        "precision",
+        "recall",
+        "f1",
+        f"f{beta}",
+        "pr_auc",
+        "roc_auc",
+        "cost_weighted_score",
+    ]
     aggregated: dict[str, Any] = {}
     for key in numeric_keys:
         vals = [r[key] for r in fold_results if r.get(key) is not None]
@@ -121,6 +130,7 @@ def time_series_cv(
 
 
 # ── Walk-forward validation ───────────────────────────────────────────────────
+
 
 def walk_forward_validation(
     model_factory: Callable,
@@ -155,8 +165,9 @@ def walk_forward_validation(
 
         start_ts = ts.min()
         train_mask = ts < (start_ts + pd.Timedelta(days=train_end_day))
-        test_mask = (ts >= (start_ts + pd.Timedelta(days=train_end_day))) & \
-                    (ts < (start_ts + pd.Timedelta(days=test_end_day)))
+        test_mask = (ts >= (start_ts + pd.Timedelta(days=train_end_day))) & (
+            ts < (start_ts + pd.Timedelta(days=test_end_day))
+        )
 
         X_train = df.loc[train_mask, feature_cols].fillna(0).values
         y_train = df.loc[train_mask, label_col].values
@@ -194,6 +205,7 @@ def walk_forward_validation(
 
 
 # ── Bootstrap confidence intervals ────────────────────────────────────────────
+
 
 def bootstrap_ci(
     y_true: np.ndarray,
@@ -246,4 +258,3 @@ def bootstrap_ci(
         "n_bootstrap": n_bootstrap,
         "ci": ci,
     }
-

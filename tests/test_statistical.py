@@ -25,32 +25,34 @@ from src.models.statistical import (
 @pytest.fixture
 def base_df() -> pd.DataFrame:
     n = 20
-    return pd.DataFrame({
-        "tx_id": [f"TX{i:05d}" for i in range(n)],
-        "user_id": ["U00001"] * n,
-        "amount": [100.0] * n,
-        "amount_mean_7tx": [100.0] * n,
-        "amount_std_7tx": [10.0] * n,
-        "amount_ewma": [100.0] * n,
-        "amount_ewma_std": [10.0] * n,
-        "z_amount": [0.0] * n,
-        "ewma_z_amount": [0.0] * n,
-        "is_night": [0] * n,
-        "tx_count_1h": [1.0] * n,
-        "tx_count_24h": [3.0] * n,
-        "tx_count_7d": [20.0] * n,
-        "amount_sum_24h": [300.0] * n,
-        "tx_type": ["POS"] * n,
-        "tx_type_WIRE": [0] * n,
-        "tx_type_ACH": [0] * n,
-        "tx_type_ATM": [0] * n,
-        "tx_type_ZELLE": [0] * n,
-        "tx_type_ONLINE": [0] * n,
-        "tx_type_POS": [1] * n,
-        "is_new_counterparty": [0] * n,
-        "geo_impossible": [0] * n,
-        "mcc_high_risk": [0] * n,
-    })
+    return pd.DataFrame(
+        {
+            "tx_id": [f"TX{i:05d}" for i in range(n)],
+            "user_id": ["U00001"] * n,
+            "amount": [100.0] * n,
+            "amount_mean_7tx": [100.0] * n,
+            "amount_std_7tx": [10.0] * n,
+            "amount_ewma": [100.0] * n,
+            "amount_ewma_std": [10.0] * n,
+            "z_amount": [0.0] * n,
+            "ewma_z_amount": [0.0] * n,
+            "is_night": [0] * n,
+            "tx_count_1h": [1.0] * n,
+            "tx_count_24h": [3.0] * n,
+            "tx_count_7d": [20.0] * n,
+            "amount_sum_24h": [300.0] * n,
+            "tx_type": ["POS"] * n,
+            "tx_type_WIRE": [0] * n,
+            "tx_type_ACH": [0] * n,
+            "tx_type_ATM": [0] * n,
+            "tx_type_ZELLE": [0] * n,
+            "tx_type_ONLINE": [0] * n,
+            "tx_type_POS": [1] * n,
+            "is_new_counterparty": [0] * n,
+            "geo_impossible": [0] * n,
+            "mcc_high_risk": [0] * n,
+        }
+    )
 
 
 class TestZscoreFlag:
@@ -61,7 +63,9 @@ class TestZscoreFlag:
     def test_extreme_amount_flagged(self, base_df):
         df = base_df.copy()
         df.loc[0, "amount"] = 5000.0  # extreme outlier
-        df.loc[0, "z_amount"] = 49.0  # (5000-100)/10 = 490, clipped to 10 in features but raw here
+        df.loc[0, "z_amount"] = (
+            49.0  # (5000-100)/10 = 490, clipped to 10 in features but raw here
+        )
         # Use non-log mode for deterministic test
         flags = zscore_flag(df, threshold=3.0, use_log=False)
         assert flags.iloc[0] == 1
@@ -138,4 +142,3 @@ class TestStatisticalScore:
         normal_score = statistical_score(df_normal).iloc[0]
         anomalous_score = statistical_score(df_anomalous).iloc[0]
         assert anomalous_score > normal_score
-

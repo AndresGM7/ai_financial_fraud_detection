@@ -11,28 +11,36 @@ Responsibilities
   3. Enforce alert cooldown (prevent alert fatigue for same user).
   4. Emit a final decision: ignore | monitor | alert.
 
-Interview talking points
-────────────────────────
-  "The decision engine is the 'brain' that converts heterogeneous signals
-   into an actionable outcome. The key design decisions are:
+Decision rule
+─────────────
+The final decision (ignore | monitor | alert) is produced as follows:
 
-  (1) Weighted fusion, not majority vote: ensemble members have different
-      precision/recall profiles. LLM gets the highest weight (0.40) because
-      it brings contextual reasoning unavailable to tabular models.
-      Statistical gets 0.20 — it's a fast, cheap filter, not a final judge.
+  1. Weighted fusion. Each signal contributes `weight × score`. Default
+     weights: statistical 0.20, unsupervised 0.25, supervised 0.15,
+     llm 0.40. When the supervised score is missing, its weight is
+     redistributed across the remaining signals so the weights sum to 1;
+     the LLM is weighted up, never counted twice.
 
-  (2) Additive boosts for hard signals: geo_impossible is near-deterministic
-      (speed-of-light constraint) so I apply a hard 0.25 boost regardless
-      of the weighted score. These are the 'slam dunk' rules.
+  2. The LLM counts once. The LLM enters only through its weighted
+     contribution (`w_llm × risk_score`). Its risk level adds no extra
+     points — the previous `+0.50` (high) / `+0.15` (medium) boosts were
+     removed.
 
-  (3) Alert cooldown: if we've already sent an alert for user U yesterday
-      and they trigger again today with moderate score, we shouldn't spam
-      the family. Cooldown windows prevent alert fatigue — a real operational
-      concern in production fraud systems.
+  3. Escalation gate. A `high` risk with confidence ≥ 0.70 may promote
+     `monitor → alert` only if the evidence *without* the LLM already
+     reaches the monitor threshold:
+         final_score − llm_contribution ≥ monitor_threshold
+     The agent breaks a tie; it does not decide alone, including when the
+     supervised score is absent. A `medium` risk adds nothing.
 
-  (4) Policy-as-config: thresholds and weights live in YAML so compliance
-      and ops teams can tune without code changes. I track every config
-      version in Git for auditability (SOX compliance requirement)."
+  4. Hard-rule boosts (geo-impossible, night large wire, rapid succession,
+     new counterparty) are additive policy boosts applied regardless of the
+     weighted score. Alert cooldown suppresses duplicate alerts for the
+     same user within `cooldown_hours`.
+
+  5. Policy-as-config. Thresholds, weights, boosts and the escalation gate
+     live in YAML (`config/detection_policy.yaml`); a malformed policy
+     (`null`) falls back to the defaults in `settings`.
 """
 
 from __future__ import annotations

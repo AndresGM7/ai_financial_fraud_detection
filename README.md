@@ -4,7 +4,7 @@
 
 [![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg?logo=python&logoColor=white)](https://www.python.org/downloads/release/python-3110/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-35%20passing-brightgreen.svg?logo=pytest)](tests/)
+[![Tests](https://img.shields.io/badge/tests-102%20passing-brightgreen.svg?logo=pytest)](tests/)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.35-FF4B4B.svg?logo=streamlit)](https://streamlit.io/)
@@ -13,10 +13,10 @@
 [![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg?logo=docker)](Dockerfile)
 [![AWS](https://img.shields.io/badge/AWS-Lambda%20%7C%20DynamoDB%20%7C%20Bedrock-FF9900.svg?logo=amazonaws)](infra/)
 
-**A production-grade hybrid fraud detection system targeting elder financial protection.**
+**A hybrid fraud detection system on synthetic data, targeting elder financial protection.**
 Combines statistical anomaly detection, ensemble ML, LLM/RAG reasoning, and a live Streamlit dashboard — all runnable locally in under 5 minutes.
 
-[Quick Start](#-quick-start) · [Architecture](#-architecture) · [Dashboard](#-dashboard) · [API](#-rest-api) · [Models](#-model-performance) · [Interview Notes](#-interview-talking-points)
+[Quick Start](#-quick-start) · [Architecture](#-architecture) · [Dashboard](#-dashboard) · [API](#-rest-api) · [Models](#-model-performance)
 
 </div>
 
@@ -24,9 +24,9 @@ Combines statistical anomaly detection, ensemble ML, LLM/RAG reasoning, and a li
 
 ## 🎯 What This Is
 
-A **top-1% reference implementation** of a real-time financial fraud detection pipeline, purpose-built to demonstrate production-ready Data Science and AI Engineering skills. It maps 1:1 to the technical requirements of a modern fintech Data Scientist / AI Engineer role:
+A real-time financial fraud detection pipeline for elder financial protection. It fuses statistical anomaly detection, unsupervised and supervised machine learning, and an LLM/RAG reasoning layer into a single weighted decision. The system runs end-to-end on synthetic transaction data and is organized in the following components:
 
-| Job Requirement | Implementation |
+| Component | Implementation |
 |---|---|
 | Statistical anomaly detection | Z-score (log-transform), EWMA, CUSUM, 5-rule engine |
 | Unsupervised ML | Isolation Forest, LOF, PyTorch Autoencoder |
@@ -268,7 +268,7 @@ python run_pipeline.py --data-path data/raw/my_transactions.csv
 ### Run Tests
 
 ```bash
-pytest tests/ -v                            # all 35 tests
+pytest tests/ -v                            # all 102 tests
 pytest tests/ --cov=src --cov-report=html   # with coverage
 pytest tests/test_features.py -v            # specific module
 ```
@@ -437,7 +437,7 @@ ai_financial_fraud_detection/
 │   ├── lambda_handler.py            ← AWS Lambda / Kinesis entry point
 │   └── cdk_stub.py                  ← CDK infrastructure-as-code sketch
 │
-└── tests/                           ← 35 tests (all passing)
+└── tests/                           ← 102 tests (all passing)
     ├── test_features.py             ← 33 property-based + unit tests
     ├── test_ingestion.py            ← 27 schema + format tests
     ├── test_decision_engine.py
@@ -460,52 +460,6 @@ The synthetic data generator and LLM knowledge base cover 7 real-world patterns 
 | 5 | **Structuring (BSA Evasion)** | ATM $8k–$9,799 repeated 2–5× in 72h, MCC 6011 | $25k–$100k |
 | 6 | **Elder Financial Exploitation** | Gradual CUSUM escalation over weeks | $50k+ |
 | 7 | **Card-Not-Present (CNP)** | ONLINE type, 1–5 AM, new merchant, MCC 5999 | $200–$600 |
-
----
-
-## 🎓 Interview Talking Points
-
-<details>
-<summary><b>Why this architecture over a simple XGBoost?</b></summary>
-
-> *"A single XGBoost model maximises recall on patterns seen in training data, but elder fraud evolves faster than any labelled dataset. I layer the system: statistical rules catch known thresholds immediately with zero latency, isolation forest catches novel patterns without labels, XGBoost maximises recall on historical patterns, and the LLM agent provides contextual reasoning over user history and fraud typologies — it can explain why a $9,500 ACH at 2 AM to a new payee matches a romance scam, not just assign a score. The decision engine fuses all four signals with YAML-configurable weights so compliance teams can adjust without touching code."*
-
-</details>
-
-<details>
-<summary><b>How do you prevent temporal leakage?</b></summary>
-
-> *"Three mechanisms: First, rolling statistics use `shift(1)` inside user groups — each transaction only sees its own past behaviour. Second, `TimeSeriesSplit` instead of K-Fold — always train on past, validate on future. Third, SMOTE is applied inside each fold after the temporal split, never before — synthetic samples from the future can't contaminate training."*
-
-</details>
-
-<details>
-<summary><b>How do you handle class imbalance?</b></summary>
-
-> *"Three layers: `scale_pos_weight = n_neg/n_pos` in XGBoost adjusts the loss function so fraud gradients get proportional weight. SMOTE with `sampling_strategy=0.1` — I don't oversample to 50/50 because that distorts the prior and inflates calibrated probabilities. F2 threshold optimisation — I sweep the PR curve and pick the threshold maximising F-β(2), weighting recall 2× over precision because a missed fraud costs $15,000."*
-
-</details>
-
-<details>
-<summary><b>How do you know when to retrain?</b></summary>
-
-> *"PSI on the top-10 SHAP features, computed weekly. PSI < 0.10: stable, no action. 0.10–0.20: alert, deeper investigation. > 0.20: automatic SageMaker retraining trigger. I also track concept drift via error rate — if precision drops >5% week-over-week on a rolling 1,000-transaction window, that's an early warning before PSI catches it."*
-
-</details>
-
-<details>
-<summary><b>How do you control LLM costs in production?</b></summary>
-
-> *"Two-tier routing: scores below 0.3 get a cheap triage model (Claude Haiku or GPT-3.5-turbo); only uncertain cases (0.3–0.7) go to the expensive model (GPT-4o). A token-budget prompt builder enforces max 2,000 input tokens via tiktoken — it summarises user history to fit the budget rather than truncating blindly. A `CostTracker` accumulates every prompt/completion token count, and a daily budget cap returns a cached safe decision if exhausted. At 2% fraud rate on 1M daily transactions, ~96% of cases never reach the expensive model."*
-
-</details>
-
-<details>
-<summary><b>How would you deploy this to AWS?</b></summary>
-
-> *"The Lambda handler in `infra/lambda_handler.py` handles Kinesis stream events — it deserialises the transaction, runs the detection pipeline, and writes to DynamoDB with TTL. Models are loaded from S3 on cold start and cached for warm invocations. For throughput above ~500 req/s I'd move to ECS Fargate behind an ALB with autoscaling on SQS queue depth. The CDK stub defines the full stack: DynamoDB table, Lambda function, Kinesis stream, SNS alert topic, and CloudWatch dashboard."*
-
-</details>
 
 ---
 
@@ -532,6 +486,29 @@ boosts:
   rapid_succession:    0.20
   geographic_velocity: 0.25
 ```
+
+### Decision rule — the LLM counts once
+
+The LLM assessment enters the final score **once**, through its weighted
+contribution (`w_llm × risk_score`, with `w_llm = 0.40` by default). Its risk
+level adds **no** extra points. Two rules govern how it can move the decision:
+
+- **Weighted contribution (only once).** The LLM contributes `w_llm × risk_score`
+  to the fused score. When the supervised score is missing, `w_llm` is
+  redistributed across the remaining signals (statistical, unsupervised, LLM)
+  so the weights still sum to 1 — the LLM is weighted up, not double-counted.
+- **Escalation gate (tie-breaker, not a decider).** A `high` risk with
+  confidence `≥ 0.70` can promote `monitor → alert` **only if** the evidence
+  *without* the LLM (statistical + unsupervised + supervised + hard-rule boosts)
+  already reaches the `monitor` threshold:
+  `final_score − llm_contribution ≥ monitor_threshold`.
+  Below that bar the agent cannot decide alone, even when the supervised score
+  is absent. A `medium` risk adds nothing. A malformed policy (`null`) falls
+  back to defaults.
+
+This replaced the earlier behaviour in `f66927b`, where the agent was counted
+twice: once via its weight and again as risk-level points (`+0.50` for `high`,
+`+0.15` for `medium`).
 
 ---
 
@@ -580,9 +557,7 @@ MIT — see [LICENSE](LICENSE).
 
 <div align="center">
 
-**Built as a production-grade reference for mastering financial AI engineering.**
-*Every component is interview-ready and maps directly to real fintech production systems.*
-
-⭐ If this repo helped your interview preparation, a star is appreciated!
+**Hybrid fraud detection on synthetic data — statistical, ensemble ML and LLM/RAG reasoning in a single weighted decision.**
+*Runnable end-to-end locally in under 5 minutes.*
 
 </div>

@@ -67,6 +67,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) + [Seman
 
 ## [Unreleased]
 
+### Changed — Decision rule: the LLM counts once (effective `f66927b`)
+- The LLM agent now enters the final score **once**, through its weighted
+  contribution (`w_llm × risk_score`, `w_llm = 0.40`). Its risk level no longer
+  adds points (removed `+0.50` for `high` and `+0.15` for `medium`).
+- New escalation gate: a `high` risk with confidence `≥ 0.70` can promote
+  `monitor → alert` **only if** the evidence without the LLM
+  (statistical + unsupervised + supervised + hard-rule boosts) already reaches
+  the monitor threshold (`final_score − llm_contribution ≥ monitor_threshold`).
+  The agent breaks a tie; it does not decide alone, including when the
+  supervised score is absent and its weight is redistributed.
+- A `medium` risk adds nothing. A malformed policy (`null`) falls back to defaults.
+- Tests: no extra points, gate at the confidence boundary (0.70 escalates,
+  0.69 does not), no alert without own evidence, below-monitor stays ignored,
+  `medium` no longer alerts, and null policy handling.
+
 ### Planned
 - GitHub Actions CI/CD pipeline (test + lint + docker build)
 - Graph neural network layer for counterparty network analysis
